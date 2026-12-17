@@ -1,0 +1,246 @@
+package xslttools.dap;
+
+import org.eclipse.lsp4j.debug.*;
+import java.lang.Thread;
+import org.eclipse.lsp4j.debug.launch.DSPLauncher;
+import org.eclipse.lsp4j.debug.services.IDebugProtocolClient;
+import org.eclipse.lsp4j.debug.services.IDebugProtocolServer;
+import org.eclipse.lsp4j.jsonrpc.Launcher;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Drives the debug adapter over DAP, as Zed does. */
+@Timeout(60)
+class DebugAdapterTest {
+
+    static final Path EXAMPLES = Path.of("../examples").toAbsolutePath().normalize();
+
+    final BlockingQueue<Object> events = new LinkedBlockingQueue<>();
+    final StringBuffer console = new StringBuffer();
+    IDebugProtocolServer server;
+    Thread serverThread;
+
+    @BeforeEach
+    void connect() throws Exception {
+        PipedInputStream serverIn = new PipedInputStream(1 << 16);
+        PipedOutputStream clientOut = new PipedOutputStream(serverIn);
+        PipedInputStream clientIn = new PipedInputStream(1 << 16);
+        PipedOutputStream serverOut = new PipedOutputStream(clientIn);
+
+        XsltDebugAdapter adapter = new XsltDebugAdapter();
+        Launcher<IDebugProtocolClient> sl = DSPLauncher.createServerLauncher(adapter, serverIn, serverOut);
+        adapter.client = sl.getRemoteProxy();
+        serverThread = new Thread(() -> {
+            try {
+                sl.startListening().get();
+            } catch (Exception ignored) {
+            }
+        });
+        serverThread.setDaemon(true);
+        serverThread.start();
+
+        IDebugProtocolClient client = new IDebugProtocolClient() {
+            @Override public void initialized() { events.add("initialized"); }
+            @Override public void stopped(StoppedEventArguments a) { events.add(a); }
+            @Override public void terminated(TerminatedEventArguments a) { events.add("terminated"); }
+            @Override public void exited(ExitedEventArguments a) { events.add("exited:" + a.getExitCode()); }
+            @Override public void output(OutputEventArguments a) { console.append(a.getOutput()); }
+        };
+        Launcher<IDebugProtocolServer> cl = DSPLauncher.createClientLauncher(client, clientIn, clientOut);
+        cl.startListening();
+        server = cl.getRemoteProxy();
+        InitializeRequestArguments init = new InitializeRequestArguments();
+        init.setAdapterID("XSLT");
+        init.setLinesStartAt1(true);
+        init.setColumnsStartAt1(true);
+        Capabilities caps = server.initialize(init).get(10, TimeUnit.SECONDS);
+        assertTrue(caps.getSupportsConditionalBreakpoints());
+    }
+
+    @AfterEach
+    void disconnect() {
+        serverThread.interrupt();
+    }
+
+    <T> T next(Class<T> type) throws InterruptedException {
+        while (true) {
+            Object e = events.poll(20, TimeUnit.SECONDS);
+            assertNotNull(e, "timed out waiting for " + type.getSimpleName() + "; console:\n" + console);
+            if (type.isInstance(e)) return type.cast(e);
+            if (e.equals("terminated") && type != String.class) fail("terminated while waiting for " + type.getSimpleName() + "; console:\n" + console);
+            if (type == String.class) return type.cast(e);
+        }
+    }
+
+    void awaitEvent(String name) throws InterruptedException {
+        while (true) {
+            Object e = events.poll(20, TimeUnit.SECONDS);
+            assertNotNull(e, "timed out waiting for " + name + "; console:\n" + console);
+            if (name.equals(e)) return;
+        }
+    }
+
+    static int lineOf(Path file, String needle) throws Exception {
+        List<String> lines = Files.readAllLines(file);
+        for (int i = 0; i < lines.size(); i++) if (lines.get(i).contains(needle)) return i + 1;
+        throw new AssertionError(needle + " not in " + file);
+    }
+
+    void launch(Map<String, Object> args) throws Exception {
+        args.put("cwd", EXAMPLES.toString());
+        server.launch(args).get(10, TimeUnit.SECONDS);
+        awaitEvent("initialized");
+    }
+
+    void breakpoints(Path file, int... lines) throws Exception {
+        SetBreakpointsArguments a = new SetBreakpointsArguments();
+        Source s = new Source();
+        s.setPath(file.toString());
+        a.setSource(s);
+        a.setBreakpoints(Arrays.stream(lines).mapToObj(l -> {
+            SourceBreakpoint b = new SourceBreakpoint();
+            b.setLine(l);
+            return b;
+        }).toArray(SourceBreakpoint[]::new));
+        server.setBreakpoints(a).get(10, TimeUnit.SECONDS);
+    }
+
+    StackFrame[] stack() throws Exception {
+        StackTraceArguments a = new StackTraceArguments();
+        a.setThreadId(1);
+        return server.stackTrace(a).get(10, TimeUnit.SECONDS).getStackFrames();
+    }
+
+    Map<String, String> variables(int frameId, String scope) throws Exception {
+        ScopesArguments sa = new ScopesArguments();
+        sa.setFrameId(frameId);
+        for (Scope s : server.scopes(sa).get(10, TimeUnit.SECONDS).getScopes()) {
+            if (!s.getName().equals(scope)) continue;
+            VariablesArguments va = new VariablesArguments();
+            va.setVariablesReference(s.getVariablesReference());
+            Map<String, String> out = new HashMap<>();
+            for (Variable v : server.variables(va).get(10, TimeUnit.SECONDS).getVariables()) out.put(v.getName(), v.getValue());
+            return out;
+        }
+        throw new AssertionError("no scope " + scope);
+    }
+
+    String evaluate(int frameId, String expr) throws Exception {
+        EvaluateArguments ea = new EvaluateArguments();
+        ea.setExpression(expr);
+        ea.setFrameId(frameId);
+        ea.setContext("repl");
+        return server.evaluate(ea).get(10, TimeUnit.SECONDS).getResult();
+    }
+
+    @Test
+    void breakpointStackVariablesEvaluateStepAndContinue() throws Exception {
+        Path xsl = EXAMPLES.resolve("xsl/v2-group.xsl");
+        int bpLine = lineOf(xsl, "<author name=");
+        launch(new HashMap<>(Map.of("scenario", "authors (2.0)")));
+        breakpoints(xsl, bpLine);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        StoppedEventArguments stop = next(StoppedEventArguments.class);
+        assertEquals("breakpoint", stop.getReason());
+        StackFrame[] frames = stack();
+        assertEquals(bpLine, frames[0].getLine());
+        assertTrue(frames[0].getSource().getPath().endsWith("v2-group.xsl"));
+        assertTrue(frames[0].getName().contains("template match"), frames[0].getName());
+        // the synthetic frame for the context node points into the source document
+        assertTrue(frames[1].getName().startsWith("context: <book"), frames[1].getName());
+        assertTrue(frames[1].getSource().getPath().endsWith("books.xml"));
+
+        Map<String, String> locals = variables(frames[0].getId(), "Locals");
+        assertEquals("12.5", locals.get("$total"), locals.toString());
+        Map<String, String> ctx = variables(frames[0].getId(), "Context");
+        assertTrue(ctx.get(".").startsWith("<book"), ctx.toString());
+        assertTrue(ctx.containsKey("current-grouping-key()"), ctx.toString());
+        Map<String, String> globals = variables(frames[0].getId(), "Globals");
+        assertEquals("\"€\"", globals.get("$currency"), globals.toString());
+
+        assertEquals("\"Frank Herbert\"", evaluate(frames[0].getId(), "string(author)"));
+        assertEquals("25", evaluate(frames[0].getId(), "$total * 2"));
+
+        server.next(new NextArguments()).get();
+        assertEquals("step", next(StoppedEventArguments.class).getReason());
+        assertTrue(stack()[0].getLine() > bpLine, "stepped to a later line");
+
+        server.continue_(new ContinueArguments()).get();
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason(), "second group hits the breakpoint again");
+        breakpoints(xsl);
+        server.continue_(new ContinueArguments()).get();
+        awaitEvent("terminated");
+        assertTrue(console.toString().contains("THE HOBBIT"), console.toString());
+    }
+
+    @Test
+    void breakpointInSourceDocumentAndStepIntoTemplate() throws Exception {
+        Path xml = EXAMPLES.resolve("data/books.xml");
+        int bookLine = lineOf(xml, "id=\"b4\"");
+        launch(new HashMap<>(Map.of("scenario", "books by genre (1.0)")));
+        breakpoints(xml, bookLine);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        StoppedEventArguments stop = next(StoppedEventArguments.class);
+        assertEquals("breakpoint", stop.getReason());
+        StackFrame[] frames = stack();
+        Map<String, String> ctx = variables(frames[0].getId(), "Context");
+        assertTrue(ctx.get(".").contains("id=\"b4\""), ctx.toString());
+        assertEquals("\"The Left Hand of Darkness (1969)\"", evaluate(frames[0].getId(), "concat(title, ' (', @year, ')')"));
+
+        server.disconnect(new DisconnectArguments());
+        awaitEvent("terminated");
+    }
+
+    @Test
+    void stopOnEntryWithInitialTemplateAndConditionalBreakpoint() throws Exception {
+        Path xsl = EXAMPLES.resolve("xsl/v3-main.xsl");
+        int line = lineOf(xsl, "<xsl:next-iteration>");
+        launch(new HashMap<>(Map.of("stylesheet", "xsl/v3-main.xsl", "stopOnEntry", true)));
+        SetBreakpointsArguments a = new SetBreakpointsArguments();
+        Source s = new Source();
+        s.setPath(xsl.toString());
+        a.setSource(s);
+        SourceBreakpoint b = new SourceBreakpoint();
+        b.setLine(line);
+        b.setCondition("$running > 20");
+        a.setBreakpoints(new SourceBreakpoint[]{b});
+        server.setBreakpoints(a).get();
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        assertEquals("step", next(StoppedEventArguments.class).getReason(), "stopped on entry");
+        assertTrue(stack()[0].getName().contains("initial-template"), stack()[0].getName());
+
+        server.continue_(new ContinueArguments()).get();
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        StackFrame top = stack()[0];
+        assertEquals(line, top.getLine());
+        double running = Double.parseDouble(variables(top.getId(), "Locals").get("$running"));
+        assertTrue(running > 20, "condition respected: " + running);
+        server.continue_(new ContinueArguments()).get();
+        // later iterations also satisfy the condition
+        Object ev;
+        do {
+            ev = events.poll(20, TimeUnit.SECONDS);
+            if (ev instanceof StoppedEventArguments) server.continue_(new ContinueArguments()).get();
+        } while (ev != null && !"terminated".equals(ev));
+        assertTrue(console.toString().contains("Total: 47.74"), console.toString());
+    }
+}

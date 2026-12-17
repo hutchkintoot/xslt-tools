@@ -1,0 +1,14 @@
+[
+  {
+    "label": "XSLT: debug current file",
+    "adapter": "XSLT",
+    "request": "launch",
+    "file": "$ZED_FILE"
+  },
+  {
+    "label": "XSLT: debug 'authors (2.0)'",
+    "adapter": "XSLT",
+    "request": "launch",
+    "scenario": "authors (2.0)"
+  }
+]

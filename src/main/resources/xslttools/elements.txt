@@ -1,0 +1,81 @@
+# XSLT elements.  name|since|kind|attributes|documentation
+# kind: decl (top level), instr (in sequence constructors), root, or child:<parent>[/<parent>...]
+# attribute: name, "!" suffix = required, "@V" = since version V, "=a/b/c" = enumerated values
+stylesheet|1.0|root|version!,id,exclude-result-prefixes,extension-element-prefixes,xpath-default-namespace@2.0,default-validation@2.0=preserve/strip,default-collation@2.0,input-type-annotations@2.0=preserve/strip/unspecified,default-mode@3.0,expand-text@3.0=yes/no,use-when@2.0|The root element of a stylesheet module (synonym: xsl:transform).
+transform|1.0|root|version!,id,exclude-result-prefixes,extension-element-prefixes,xpath-default-namespace@2.0,default-validation@2.0=preserve/strip,default-collation@2.0,input-type-annotations@2.0=preserve/strip/unspecified,default-mode@3.0,expand-text@3.0=yes/no,use-when@2.0|The root element of a stylesheet module (synonym: xsl:stylesheet).
+package|3.0|root|name,package-version,version!,input-type-annotations=preserve/strip/unspecified,declared-modes=yes/no,default-mode,default-validation=preserve/strip,default-collation,extension-element-prefixes,exclude-result-prefixes,expand-text=yes/no,id,xpath-default-namespace|The root of a library package: a unit of separately compiled code with controlled visibility.
+import|1.0|decl|href!|Imports another stylesheet module; its declarations have lower import precedence. Must come before all other declarations.
+include|1.0|decl|href!|Includes another stylesheet module textually, with the same import precedence.
+use-package|3.0|decl|name!,package-version|Makes the public components of a library package available.
+expose|3.0|child:package|names!,component!=template/function/attribute-set/variable/mode/*,visibility!=public/private/final/abstract|Changes the visibility of components of this package.
+accept|3.0|child:use-package|component!=template/function/attribute-set/variable/mode/*,names!,visibility!=public/private/final/abstract/hidden|Restricts or changes the visibility of components accepted from a used package.
+override|3.0|child:use-package||Overrides components of a used package.
+template|1.0|decl|match,name,priority,mode,as@2.0,visibility@3.0=public/private/final/abstract|Defines a template rule (with match) and/or a named template (with name).
+apply-templates|1.0|instr|select,mode|Applies template rules to the selected nodes (default: the children of the context node).
+call-template|1.0|instr|name!|Invokes a named template.
+apply-imports|1.0|instr||Applies template rules of lower import precedence to the context node.
+next-match|2.0|instr||Applies the next template rule that matches the context item (by precedence and priority).
+param|1.0|child:stylesheet/transform/package/template/function/iterate|name!,select,as@2.0,required@2.0=yes/no,tunnel@2.0=yes/no,static@3.0=yes/no|Declares a parameter of the stylesheet, a template, a function or xsl:iterate.
+with-param|1.0|child:apply-templates/call-template/apply-imports/next-match/next-iteration/evaluate|name!,select,as@2.0,tunnel@2.0=yes/no|Supplies a parameter value to a template, iteration or evaluation.
+variable|1.0|instr|name!,select,as@2.0,static@3.0=yes/no,visibility@3.0=public/private/final/abstract|Binds a name to a value. Global when top-level, local otherwise.
+function|2.0|decl|name!,as,override@2.0=yes/no,visibility@3.0=public/private/final/abstract,streamability@3.0,override-extension-function@3.0=yes/no,new-each-time@3.0=yes/no/maybe,cache@3.0=yes/no|Declares a stylesheet function callable from XPath. The name must be in a namespace.
+for-each|1.0|instr|select!|Processes each item of the selected sequence in turn, with it as the context item.
+for-each-group|2.0|instr|select!,group-by,group-adjacent,group-starting-with,group-ending-with,composite@3.0=yes/no,collation|Groups the selected items; the body runs once per group (see current-group(), current-grouping-key()).
+if|1.0|instr|test!|Evaluates its content when the test is true. There is no else: use xsl:choose.
+choose|1.0|instr||Selects the first xsl:when whose test is true, else xsl:otherwise.
+when|1.0|child:choose|test!|A branch of xsl:choose.
+otherwise|1.0|child:choose||The default branch of xsl:choose.
+value-of|1.0|instr|select,separator@2.0,disable-output-escaping=yes/no|Creates a text node from the string value of the selection.
+text|1.0|instr|disable-output-escaping=yes/no|Creates a text node with literal content; whitespace is kept.
+copy|1.0|instr|copy-namespaces@2.0=yes/no,inherit-namespaces@2.0=yes/no,use-attribute-sets,type@2.0,validation@2.0=strict/lax/preserve/strip,select@3.0,on-empty@3.0|Shallow-copies the context item (an element without its attributes or children).
+copy-of|1.0|instr|select!,copy-namespaces@2.0=yes/no,type@2.0,validation@2.0=strict/lax/preserve/strip,copy-accumulators@3.0=yes/no|Deep-copies the selected items to the result.
+element|1.0|instr|name!,namespace,inherit-namespaces@2.0=yes/no,use-attribute-sets,type@2.0,validation@2.0=strict/lax/preserve/strip,on-empty@3.0|Creates an element with a computed name (name and namespace are attribute value templates).
+attribute|1.0|instr|name!,namespace,select@2.0,separator@2.0,type@2.0,validation@2.0=strict/lax/preserve/strip|Creates an attribute with a computed name.
+attribute-set|1.0|decl|name!,use-attribute-sets,visibility@3.0=public/private/final/abstract,streamable@3.0=yes/no|Defines a named set of attributes to add with use-attribute-sets.
+comment|1.0|instr|select@2.0|Creates a comment node.
+processing-instruction|1.0|instr|name!,select@2.0|Creates a processing instruction.
+namespace|2.0|instr|name!,select|Creates a namespace node.
+document|2.0|instr|validation=strict/lax/preserve/strip,type|Creates a new document node.
+result-document|2.0|instr|format,href,validation=strict/lax/preserve/strip,type,method=xml/html/xhtml/text/json/adaptive,allow-duplicate-names@3.0=yes/no,build-tree@3.0=yes/no,byte-order-mark=yes/no,cdata-section-elements,doctype-public,doctype-system,encoding,escape-uri-attributes=yes/no,html-version,include-content-type=yes/no,indent=yes/no,item-separator@3.0,json-node-output-method@3.0,media-type,normalization-form,omit-xml-declaration=yes/no,parameter-document@3.0,standalone=yes/no/omit,suppress-indentation@3.0,undeclare-prefixes=yes/no,use-character-maps,output-version|Writes a secondary result document (all attributes except validation and type are AVTs).
+sequence|2.0|instr|select|Adds the selected items to the result sequence (no copying).
+message|1.0|instr|terminate=yes/no,select@2.0,error-code@3.0|Writes a message (shown in the console); terminate="yes" stops the transformation.
+number|1.0|instr|value,select@2.0,level=single/multiple/any,count,from,format,lang,letter-value=alphabetic/traditional,ordinal@2.0,start-at@3.0,grouping-separator,grouping-size|Inserts a formatted number, either given or computed from the position of the node.
+sort|1.0|child:apply-templates/for-each/for-each-group/perform-sort/merge-source|select,lang,data-type=text/number,order=ascending/descending,case-order=upper-first/lower-first,collation@2.0,stable@2.0=yes/no|A sort key for the enclosing instruction.
+perform-sort|2.0|instr|select|Sorts a sequence of items using xsl:sort children.
+key|1.0|decl|name!,match!,use,composite@3.0=yes/no,collation@2.0|Declares a key for use with the key() function.
+decimal-format|1.0|decl|name,decimal-separator,grouping-separator,infinity,minus-sign,exponent-separator@3.0,NaN,percent,per-mille,zero-digit,digit,pattern-separator|Defines a decimal format for format-number().
+output|1.0|decl|name@2.0,method=xml/html/xhtml/text/json/adaptive,allow-duplicate-names@3.0=yes/no,build-tree@3.0=yes/no,byte-order-mark@2.0=yes/no,cdata-section-elements,doctype-public,doctype-system,encoding,escape-uri-attributes@2.0=yes/no,html-version@3.0,include-content-type@2.0=yes/no,indent=yes/no,item-separator@3.0,json-node-output-method@3.0,media-type,normalization-form@2.0,omit-xml-declaration=yes/no,parameter-document@3.0,standalone=yes/no/omit,suppress-indentation@3.0,undeclare-prefixes@2.0=yes/no,use-character-maps@2.0,version|Declares serialization parameters for the result.
+strip-space|1.0|decl|elements!|Lists elements whose whitespace-only text children are removed from the source.
+preserve-space|1.0|decl|elements!|Lists elements whose whitespace-only text children are kept.
+namespace-alias|1.0|decl|stylesheet-prefix!,result-prefix!|Maps a namespace used in the stylesheet to another in the result (for generating XSLT).
+character-map|2.0|decl|name!,use-character-maps|Defines characters to be replaced on output.
+output-character|2.0|child:character-map|character!,string!|Maps a character to a replacement string in a character map.
+import-schema|2.0|decl|namespace,schema-location|Imports a schema (needs a schema-aware processor: Saxon-EE).
+analyze-string|2.0|instr|select!,regex!,flags|Splits a string into matching and non-matching substrings of a regular expression.
+matching-substring|2.0|child:analyze-string||Processes each substring that matches (see regex-group()).
+non-matching-substring|2.0|child:analyze-string||Processes each substring that does not match.
+fallback|1.0|instr||Run instead of the parent when the processor does not support that instruction.
+mode|3.0|decl|name,streamable=yes/no,use-accumulators,on-no-match=deep-copy/shallow-copy/deep-skip/shallow-skip/text-only-copy/fail,on-multiple-match=use-last/fail,warning-on-no-match=yes/no,warning-on-multiple-match=yes/no,typed=yes/no/strict/lax/unspecified,visibility=public/private/final|Declares a mode and how it behaves, e.g. on-no-match="shallow-copy" for an identity transform.
+iterate|3.0|instr|select!|Processes items in order, passing parameters from one iteration to the next.
+next-iteration|3.0|instr||Sets the parameters for the next iteration of xsl:iterate.
+break|3.0|instr|select|Ends xsl:iterate early.
+on-completion|3.0|child:iterate|select|Runs after the last iteration of xsl:iterate.
+try|3.0|instr|select,rollback-output=yes/no|Evaluates its content and catches dynamic errors with xsl:catch.
+catch|3.0|child:try|errors,select|Handles errors from xsl:try (see $err:code, $err:description...).
+evaluate|3.0|instr|xpath!,as,base-uri,with-params,context-item,namespace-context,schema-aware=yes/no|Evaluates an XPath expression built at run time.
+assert|3.0|instr|test!,select,error-code|Raises an error if the test is false (when assertions are enabled).
+map|3.0|instr||Creates a map from xsl:map-entry children.
+map-entry|3.0|instr|key!,select|Adds an entry to the map built by xsl:map.
+global-context-item|3.0|decl|as,use=required/optional/absent|Declares whether and how the global context item is used.
+context-item|3.0|child:template|as,use=required/optional/absent|Declares the expected context item for a named template.
+accumulator|3.0|decl|name!,initial-value!,as,streamable=yes/no|Declares an accumulator: a value computed while the document is traversed.
+accumulator-rule|3.0|child:accumulator|match!,phase=start/end,select|A rule that updates an accumulator for matching nodes.
+merge|3.0|instr||Merges several pre-sorted inputs.
+merge-source|3.0|child:merge|name,for-each-item,for-each-source,select!,streamable=yes/no,use-accumulators,sort-before-merge=yes/no,validation=strict/lax/preserve/strip,type|An input to xsl:merge.
+merge-key|3.0|child:merge-source|select,lang,order=ascending/descending,collation,case-order=upper-first/lower-first,data-type=text/number|A merge key for an xsl:merge-source.
+merge-action|3.0|child:merge||What to do with each group of merged items (see current-merge-group()).
+source-document|3.0|instr|href!,streamable=yes/no,use-accumulators,validation=strict/lax/preserve/strip,type|Reads a document (optionally streamed) and processes it.
+fork|3.0|instr||Evaluates several instructions over the same (streamed) input.
+on-empty|3.0|instr|select|Content used only if the rest of the sequence constructor produces nothing.
+on-non-empty|3.0|instr|select|Content used only if the rest of the sequence constructor produces something.
+where-populated|3.0|instr||Discards any element or document node it creates if they would be empty.

@@ -1,0 +1,228 @@
+# XPath and XSLT functions.  signature|since (XSLT version that brings it)|documentation
+# Functions of XPath 3.1 are listed as 3.0: Saxon's XSLT 3.0 uses XPath 3.1.
+# XPath 1.0 core library
+last() as xs:integer|1.0|The size of the context: the number of items being processed.
+position() as xs:integer|1.0|The position of the context item within the items being processed.
+count($arg as item()*) as xs:integer|1.0|The number of items in a sequence.
+id($arg as xs:string*, $node as node()?) as element()*|1.0|Elements with the given ID values.
+local-name($arg as node()?) as xs:string|1.0|The local part of a node's name.
+namespace-uri($arg as node()?) as xs:anyURI|1.0|The namespace URI of a node's name.
+name($arg as node()?) as xs:string|1.0|The lexical QName of a node, with its prefix.
+string($arg as item()?) as xs:string|1.0|The string value of an item.
+concat($arg1 as xs:anyAtomicType?, $arg2 as xs:anyAtomicType?, ...) as xs:string|1.0|Concatenates two or more values as strings.
+starts-with($arg1 as xs:string?, $arg2 as xs:string?) as xs:boolean|1.0|Whether a string starts with another.
+contains($arg1 as xs:string?, $arg2 as xs:string?) as xs:boolean|1.0|Whether a string contains another.
+substring-before($arg1 as xs:string?, $arg2 as xs:string?) as xs:string|1.0|The part of a string before the first occurrence of another.
+substring-after($arg1 as xs:string?, $arg2 as xs:string?) as xs:string|1.0|The part of a string after the first occurrence of another.
+substring($sourceString as xs:string?, $start as xs:double, $length as xs:double) as xs:string|1.0|Part of a string from a 1-based start position.
+string-length($arg as xs:string?) as xs:integer|1.0|The number of characters in a string.
+normalize-space($arg as xs:string?) as xs:string|1.0|Trims leading and trailing whitespace and collapses inner runs to one space.
+translate($arg as xs:string?, $mapString as xs:string, $transString as xs:string) as xs:string|1.0|Replaces characters one-for-one (characters without a counterpart are removed).
+boolean($arg as item()*) as xs:boolean|1.0|The effective boolean value.
+not($arg as item()*) as xs:boolean|1.0|Negation of the effective boolean value.
+true() as xs:boolean|1.0|The boolean true.
+false() as xs:boolean|1.0|The boolean false.
+lang($testlang as xs:string?, $node as node()) as xs:boolean|1.0|Whether the node's xml:lang matches the language.
+number($arg as xs:anyAtomicType?) as xs:double|1.0|Converts to a number (NaN when not numeric).
+sum($arg as xs:anyAtomicType*, $zero as xs:anyAtomicType?) as xs:anyAtomicType|1.0|The sum of a sequence of numbers.
+floor($arg as xs:numeric?) as xs:numeric?|1.0|Rounds down.
+ceiling($arg as xs:numeric?) as xs:numeric?|1.0|Rounds up.
+round($arg as xs:numeric?, $precision as xs:integer) as xs:numeric?|1.0|Rounds to the nearest (half up); precision argument since 3.0.
+# XSLT 1.0 functions
+current() as item()|1.0|The item that was the context item at the start of the current XPath expression (XSLT).
+document($uri-sequence as item()*, $base-node as node()) as node()*|1.0|Loads documents by URI (relative to the stylesheet or base node) (XSLT).
+key($key-name as xs:string, $key-value as xs:anyAtomicType*, $top as node()) as node()*|1.0|Nodes with the given key value, using an xsl:key declaration (XSLT).
+format-number($value as xs:numeric?, $picture as xs:string, $decimal-format-name as xs:string?) as xs:string|1.0|Formats a number with a picture string, e.g. '#,##0.00' (XSLT).
+generate-id($node as node()?) as xs:string|1.0|A unique identifier for a node (XSLT).
+system-property($property-name as xs:string) as xs:string|1.0|A processor property, e.g. 'xsl:version', 'xsl:vendor' (XSLT).
+element-available($element-name as xs:string) as xs:boolean|1.0|Whether an instruction is supported (XSLT).
+function-available($function-name as xs:string, $arity as xs:integer) as xs:boolean|1.0|Whether a function is available (XSLT).
+unparsed-entity-uri($entity-name as xs:string, $doc as node()) as xs:anyURI|1.0|The URI of an unparsed entity (XSLT).
+# XPath 2.0
+abs($arg as xs:numeric?) as xs:numeric?|2.0|Absolute value.
+round-half-to-even($arg as xs:numeric?, $precision as xs:integer) as xs:numeric?|2.0|Banker's rounding.
+avg($arg as xs:anyAtomicType*) as xs:anyAtomicType?|2.0|The average of a sequence.
+max($arg as xs:anyAtomicType*, $collation as xs:string) as xs:anyAtomicType?|2.0|The maximum value.
+min($arg as xs:anyAtomicType*, $collation as xs:string) as xs:anyAtomicType?|2.0|The minimum value.
+codepoints-to-string($arg as xs:integer*) as xs:string|2.0|A string from Unicode codepoints.
+string-to-codepoints($arg as xs:string?) as xs:integer*|2.0|The Unicode codepoints of a string.
+compare($comparand1 as xs:string?, $comparand2 as xs:string?, $collation as xs:string) as xs:integer?|2.0|-1, 0 or 1.
+codepoint-equal($comparand1 as xs:string?, $comparand2 as xs:string?) as xs:boolean?|2.0|Whether two strings are equal codepoint by codepoint.
+string-join($arg1 as xs:anyAtomicType*, $arg2 as xs:string) as xs:string|2.0|Joins strings with a separator (separator optional since 3.0).
+normalize-unicode($arg as xs:string?, $normalizationForm as xs:string) as xs:string|2.0|Unicode normalization (NFC by default).
+upper-case($arg as xs:string?) as xs:string|2.0|Upper-cases a string.
+lower-case($arg as xs:string?) as xs:string|2.0|Lower-cases a string.
+encode-for-uri($uri-part as xs:string?) as xs:string|2.0|Percent-encodes reserved characters.
+iri-to-uri($iri as xs:string?) as xs:string|2.0|Converts an IRI to a URI.
+escape-html-uri($uri as xs:string?) as xs:string|2.0|Escapes non-ASCII characters in a URI for HTML.
+ends-with($arg1 as xs:string?, $arg2 as xs:string?) as xs:boolean|2.0|Whether a string ends with another.
+matches($input as xs:string?, $pattern as xs:string, $flags as xs:string) as xs:boolean|2.0|Whether a string matches a regular expression.
+replace($input as xs:string?, $pattern as xs:string, $replacement as xs:string, $flags as xs:string) as xs:string|2.0|Replaces regular-expression matches ($1 refers to groups).
+tokenize($input as xs:string?, $pattern as xs:string, $flags as xs:string) as xs:string*|2.0|Splits a string at regular-expression matches (one-argument form since 3.0 splits on whitespace).
+resolve-uri($relative as xs:string?, $base as xs:string) as xs:anyURI?|2.0|Resolves a relative URI.
+data($arg as item()*) as xs:anyAtomicType*|2.0|Atomizes a sequence.
+base-uri($arg as node()?) as xs:anyURI?|2.0|The base URI of a node.
+document-uri($arg as node()?) as xs:anyURI?|2.0|The URI of a document node.
+static-base-uri() as xs:anyURI?|2.0|The static base URI.
+nilled($arg as node()?) as xs:boolean?|2.0|Whether an element is nilled.
+node-name($arg as node()?) as xs:QName?|2.0|The name of a node as xs:QName.
+root($arg as node()?) as node()?|2.0|The root of the tree containing the node.
+error($code as xs:QName?, $description as xs:string, $error-object as item()*) as none|2.0|Raises a dynamic error.
+trace($value as item()*, $label as xs:string) as item()*|2.0|Returns its argument and logs it.
+empty($arg as item()*) as xs:boolean|2.0|Whether a sequence is empty.
+exists($arg as item()*) as xs:boolean|2.0|Whether a sequence is non-empty.
+distinct-values($arg as xs:anyAtomicType*, $collation as xs:string) as xs:anyAtomicType*|2.0|Removes duplicate values.
+index-of($seq as xs:anyAtomicType*, $search as xs:anyAtomicType, $collation as xs:string) as xs:integer*|2.0|Positions where a value occurs.
+insert-before($target as item()*, $position as xs:integer, $inserts as item()*) as item()*|2.0|Inserts items into a sequence.
+remove($target as item()*, $position as xs:integer) as item()*|2.0|Removes the item at a position.
+reverse($arg as item()*) as item()*|2.0|Reverses a sequence.
+subsequence($sourceSeq as item()*, $startingLoc as xs:double, $length as xs:double) as item()*|2.0|Part of a sequence.
+unordered($sourceSeq as item()*) as item()*|2.0|The sequence in any order.
+zero-or-one($arg as item()*) as item()?|2.0|The argument; error if it has more than one item.
+one-or-more($arg as item()*) as item()+|2.0|The argument; error if it is empty.
+exactly-one($arg as item()*) as item()|2.0|The argument; error unless it has one item.
+deep-equal($parameter1 as item()*, $parameter2 as item()*, $collation as xs:string) as xs:boolean|2.0|Deep comparison of two sequences.
+idref($arg as xs:string*, $node as node()) as node()*|2.0|Nodes that reference the given IDs.
+doc($uri as xs:string?) as document-node()?|2.0|Loads a document by URI.
+doc-available($uri as xs:string?) as xs:boolean|2.0|Whether doc() would succeed.
+collection($arg as xs:string?) as item()*|2.0|A collection of documents.
+default-collation() as xs:string|2.0|The default collation URI.
+current-dateTime() as xs:dateTimeStamp|2.0|The current date and time (fixed during a transformation).
+current-date() as xs:date|2.0|The current date.
+current-time() as xs:time|2.0|The current time.
+implicit-timezone() as xs:dayTimeDuration|2.0|The implicit timezone.
+in-scope-prefixes($element as element()) as xs:string*|2.0|Namespace prefixes in scope for an element.
+namespace-uri-for-prefix($prefix as xs:string?, $element as element()) as xs:anyURI?|2.0|The namespace bound to a prefix on an element.
+resolve-QName($qname as xs:string?, $element as element()) as xs:QName?|2.0|Makes a QName using an element's namespaces.
+QName($paramURI as xs:string?, $paramQName as xs:string) as xs:QName|2.0|Constructs a QName.
+prefix-from-QName($arg as xs:QName?) as xs:NCName?|2.0|The prefix of a QName.
+local-name-from-QName($arg as xs:QName?) as xs:NCName?|2.0|The local part of a QName.
+namespace-uri-from-QName($arg as xs:QName?) as xs:anyURI?|2.0|The namespace of a QName.
+year-from-date($arg as xs:date?) as xs:integer?|2.0|Year component.
+month-from-date($arg as xs:date?) as xs:integer?|2.0|Month component.
+day-from-date($arg as xs:date?) as xs:integer?|2.0|Day component.
+year-from-dateTime($arg as xs:dateTime?) as xs:integer?|2.0|Year component.
+month-from-dateTime($arg as xs:dateTime?) as xs:integer?|2.0|Month component.
+day-from-dateTime($arg as xs:dateTime?) as xs:integer?|2.0|Day component.
+hours-from-dateTime($arg as xs:dateTime?) as xs:integer?|2.0|Hours component.
+minutes-from-dateTime($arg as xs:dateTime?) as xs:integer?|2.0|Minutes component.
+seconds-from-dateTime($arg as xs:dateTime?) as xs:decimal?|2.0|Seconds component.
+timezone-from-dateTime($arg as xs:dateTime?) as xs:dayTimeDuration?|2.0|Timezone component.
+hours-from-time($arg as xs:time?) as xs:integer?|2.0|Hours component.
+minutes-from-time($arg as xs:time?) as xs:integer?|2.0|Minutes component.
+seconds-from-time($arg as xs:time?) as xs:decimal?|2.0|Seconds component.
+years-from-duration($arg as xs:duration?) as xs:integer?|2.0|Years component.
+months-from-duration($arg as xs:duration?) as xs:integer?|2.0|Months component.
+days-from-duration($arg as xs:duration?) as xs:integer?|2.0|Days component.
+hours-from-duration($arg as xs:duration?) as xs:integer?|2.0|Hours component.
+minutes-from-duration($arg as xs:duration?) as xs:integer?|2.0|Minutes component.
+seconds-from-duration($arg as xs:duration?) as xs:decimal?|2.0|Seconds component.
+adjust-dateTime-to-timezone($arg as xs:dateTime?, $timezone as xs:dayTimeDuration?) as xs:dateTime?|2.0|Changes the timezone of a dateTime.
+adjust-date-to-timezone($arg as xs:date?, $timezone as xs:dayTimeDuration?) as xs:date?|2.0|Changes the timezone of a date.
+adjust-time-to-timezone($arg as xs:time?, $timezone as xs:dayTimeDuration?) as xs:time?|2.0|Changes the timezone of a time.
+dateTime($arg1 as xs:date?, $arg2 as xs:time?) as xs:dateTime?|2.0|Combines a date and a time.
+lang($testlang as xs:string?) as xs:boolean|2.0|Whether the context node's xml:lang matches.
+# XSLT 2.0 functions
+current-group() as item()*|2.0|The items of the group being processed by xsl:for-each-group (XSLT).
+current-grouping-key() as xs:anyAtomicType*|2.0|The key of the group being processed by xsl:for-each-group (XSLT).
+regex-group($group-number as xs:integer) as xs:string|2.0|A captured group in xsl:matching-substring (XSLT).
+unparsed-text($href as xs:string?, $encoding as xs:string) as xs:string?|2.0|Reads a text file.
+unparsed-text-available($href as xs:string?, $encoding as xs:string) as xs:boolean|2.0|Whether unparsed-text() would succeed.
+format-date($value as xs:date?, $picture as xs:string, $language as xs:string?, $calendar as xs:string?, $place as xs:string?) as xs:string?|2.0|Formats a date, e.g. '[D01]/[M01]/[Y0001]'.
+format-dateTime($value as xs:dateTime?, $picture as xs:string, $language as xs:string?, $calendar as xs:string?, $place as xs:string?) as xs:string?|2.0|Formats a dateTime, e.g. '[Y0001]-[M01]-[D01] [H01]:[m01]'.
+format-time($value as xs:time?, $picture as xs:string, $language as xs:string?, $calendar as xs:string?, $place as xs:string?) as xs:string?|2.0|Formats a time.
+type-available($type-name as xs:string) as xs:boolean|2.0|Whether a schema type is available (XSLT).
+# XPath 3.0
+format-integer($value as xs:integer?, $picture as xs:string, $lang as xs:string?) as xs:string|3.0|Formats an integer, e.g. 'w' for words, 'I' for Roman numerals.
+generate-id() as xs:string|3.0|Unique identifier of the context node.
+has-children($node as node()?) as xs:boolean|3.0|Whether a node has children.
+innermost($nodes as node()*) as node()*|3.0|Nodes that are not ancestors of others in the sequence.
+outermost($nodes as node()*) as node()*|3.0|Nodes that have no ancestor in the sequence.
+head($arg as item()*) as item()?|3.0|The first item.
+tail($arg as item()*) as item()*|3.0|All items but the first.
+path($arg as node()?) as xs:string?|3.0|An XPath that selects the node.
+analyze-string($input as xs:string?, $pattern as xs:string, $flags as xs:string) as element(fn:analyze-string-result)|3.0|Regular-expression analysis returned as XML.
+unparsed-text-lines($href as xs:string?, $encoding as xs:string) as xs:string*|3.0|Reads a text file as lines.
+environment-variable($name as xs:string) as xs:string?|3.0|An environment variable.
+available-environment-variables() as xs:string*|3.0|Names of environment variables.
+uri-collection($arg as xs:string?) as xs:anyURI*|3.0|URIs of the resources in a collection.
+serialize($arg as item()*, $params as item()?) as xs:string|3.0|Serializes a value to a string.
+parse-xml($arg as xs:string?) as document-node(element(*))?|3.0|Parses a string as an XML document.
+parse-xml-fragment($arg as xs:string?) as document-node()?|3.0|Parses a string as an XML fragment.
+function-lookup($name as xs:QName, $arity as xs:integer) as function(*)?|3.0|Finds a function by name and arity.
+function-name($func as function(*)) as xs:QName?|3.0|The name of a function item.
+function-arity($func as function(*)) as xs:integer|3.0|The arity of a function item.
+for-each($seq as item()*, $action as function(item()) as item()*) as item()*|3.0|Applies a function to every item.
+filter($seq as item()*, $f as function(item()) as xs:boolean) as item()*|3.0|Items for which the function returns true.
+fold-left($seq as item()*, $zero as item()*, $f as function(item()*, item()) as item()*) as item()*|3.0|Folds from the left.
+fold-right($seq as item()*, $zero as item()*, $f as function(item(), item()*) as item()*) as item()*|3.0|Folds from the right.
+for-each-pair($seq1 as item()*, $seq2 as item()*, $action as function(item(), item()) as item()*) as item()*|3.0|Applies a function to pairs of items.
+# XPath 3.1
+sort($input as item()*, $collation as xs:string?, $key as function(item()) as xs:anyAtomicType*) as item()*|3.0|Sorts a sequence (XPath 3.1).
+apply($function as function(*), $array as array(*)) as item()*|3.0|Calls a function with arguments from an array (XPath 3.1).
+contains-token($input as xs:string*, $token as xs:string, $collation as xs:string) as xs:boolean|3.0|Whether a whitespace-separated list contains a token (XPath 3.1).
+default-language() as xs:language|3.0|The default language (XPath 3.1).
+parse-ietf-date($value as xs:string?) as xs:dateTime?|3.0|Parses an HTTP/email-style date (XPath 3.1).
+random-number-generator($seed as xs:anyAtomicType?) as map(xs:string, item())|3.0|A random number generator (XPath 3.1).
+collation-key($key as xs:string, $collation as xs:string) as xs:base64Binary|3.0|A collation key (XPath 3.1).
+json-doc($href as xs:string?, $options as map(*)) as item()?|3.0|Reads a JSON file as maps and arrays (XPath 3.1).
+parse-json($json-text as xs:string?, $options as map(*)) as item()?|3.0|Parses JSON into maps and arrays (XPath 3.1).
+json-to-xml($json-text as xs:string?, $options as map(*)) as document-node()?|3.0|Parses JSON into its XML representation.
+xml-to-json($input as node()?, $options as map(*)) as xs:string?|3.0|Serializes the XML representation of JSON.
+load-xquery-module($module-uri as xs:string, $options as map(*)) as map(*)|3.0|Loads an XQuery module (XPath 3.1; not in Saxon-HE).
+transform($options as map(*)) as map(*)|3.0|Runs an XSLT transformation (XPath 3.1).
+# XSLT 3.0 functions
+current-merge-group($source as xs:string) as item()*|3.0|Items of the current merge group, optionally from one source (XSLT).
+current-merge-key() as xs:anyAtomicType*|3.0|The merge key of the current group (XSLT).
+current-output-uri() as xs:anyURI?|3.0|The URI of the result document being written (XSLT).
+accumulator-before($name as xs:string) as item()*|3.0|The accumulator value before the context node (XSLT).
+accumulator-after($name as xs:string) as item()*|3.0|The accumulator value after the context node (XSLT).
+available-system-properties() as xs:QName*|3.0|Names of system properties (XSLT).
+copy-of($input as item()*) as item()*|3.0|Deep copies of the items (XSLT, for streaming).
+snapshot($input as item()*) as item()*|3.0|Copies of the items with their ancestors (XSLT).
+stream-available($uri as xs:string?) as xs:boolean|3.0|Whether a document can be streamed (XSLT).
+# math: (XPath 3.0)
+math:pi() as xs:double|3.0|π.
+math:exp($arg as xs:double?) as xs:double?|3.0|e to the power x.
+math:exp10($arg as xs:double?) as xs:double?|3.0|10 to the power x.
+math:log($arg as xs:double?) as xs:double?|3.0|Natural logarithm.
+math:log10($arg as xs:double?) as xs:double?|3.0|Base-10 logarithm.
+math:pow($x as xs:double?, $y as xs:numeric) as xs:double?|3.0|x to the power y.
+math:sqrt($arg as xs:double?) as xs:double?|3.0|Square root.
+math:sin($θ as xs:double?) as xs:double?|3.0|Sine.
+math:cos($θ as xs:double?) as xs:double?|3.0|Cosine.
+math:tan($θ as xs:double?) as xs:double?|3.0|Tangent.
+math:asin($arg as xs:double?) as xs:double?|3.0|Arc sine.
+math:acos($arg as xs:double?) as xs:double?|3.0|Arc cosine.
+math:atan($arg as xs:double?) as xs:double?|3.0|Arc tangent.
+math:atan2($y as xs:double, $x as xs:double) as xs:double|3.0|Arc tangent of y/x.
+# map: (XPath 3.1)
+map:merge($maps as map(*)*, $options as map(*)) as map(*)|3.0|Merges maps.
+map:size($map as map(*)) as xs:integer|3.0|Number of entries.
+map:keys($map as map(*)) as xs:anyAtomicType*|3.0|The keys of a map.
+map:contains($map as map(*), $key as xs:anyAtomicType) as xs:boolean|3.0|Whether a key is present.
+map:get($map as map(*), $key as xs:anyAtomicType) as item()*|3.0|The value for a key.
+map:find($input as item()*, $key as xs:anyAtomicType) as array(*)|3.0|All values for a key in nested maps and arrays.
+map:put($map as map(*), $key as xs:anyAtomicType, $value as item()*) as map(*)|3.0|A map with an entry added or replaced.
+map:entry($key as xs:anyAtomicType, $value as item()*) as map(*)|3.0|A single-entry map.
+map:remove($map as map(*), $keys as xs:anyAtomicType*) as map(*)|3.0|A map without some keys.
+map:for-each($map as map(*), $action as function(xs:anyAtomicType, item()*) as item()*) as item()*|3.0|Applies a function to each entry.
+# array: (XPath 3.1)
+array:size($array as array(*)) as xs:integer|3.0|Number of members.
+array:get($array as array(*), $position as xs:integer) as item()*|3.0|A member by position.
+array:put($array as array(*), $position as xs:integer, $member as item()*) as array(*)|3.0|Replaces a member.
+array:append($array as array(*), $appendage as item()*) as array(*)|3.0|Adds a member at the end.
+array:subarray($array as array(*), $start as xs:integer, $length as xs:integer) as array(*)|3.0|Part of an array.
+array:remove($array as array(*), $positions as xs:integer*) as array(*)|3.0|Removes members.
+array:insert-before($array as array(*), $position as xs:integer, $member as item()*) as array(*)|3.0|Inserts a member.
+array:head($array as array(*)) as item()*|3.0|The first member.
+array:tail($array as array(*)) as array(*)|3.0|All members but the first.
+array:reverse($array as array(*)) as array(*)|3.0|Reverses an array.
+array:join($arrays as array(*)*) as array(*)|3.0|Concatenates arrays.
+array:for-each($array as array(*), $action as function(item()*) as item()*) as array(*)|3.0|Applies a function to each member.
+array:filter($array as array(*), $function as function(item()*) as xs:boolean) as array(*)|3.0|Members for which the function returns true.
+array:fold-left($array as array(*), $zero as item()*, $function as function(item()*, item()*) as item()*) as item()*|3.0|Folds from the left.
+array:fold-right($array as array(*), $zero as item()*, $function as function(item()*, item()*) as item()*) as item()*|3.0|Folds from the right.
+array:for-each-pair($array1 as array(*), $array2 as array(*), $function as function(item()*, item()*) as item()*) as array(*)|3.0|Applies a function to pairs of members.
+array:sort($array as array(*), $collation as xs:string?, $key as function(item()*) as xs:anyAtomicType*) as array(*)|3.0|Sorts an array.
+array:flatten($input as item()*) as item()*|3.0|Flattens nested arrays.

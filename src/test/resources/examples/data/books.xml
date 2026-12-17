@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<library>
+  <book id="b1" year="1937" lang="en">
+    <title>The Hobbit</title>
+    <author>J. R. R. Tolkien</author>
+    <genre>fantasy</genre>
+    <price>9.99</price>
+  </book>
+  <book id="b2" year="1965" lang="en">
+    <title>Dune</title>
+    <author>Frank Herbert</author>
+    <genre>science fiction</genre>
+    <price>12.50</price>
+  </book>
+  <book id="b3" year="1954" lang="en">
+    <title>The Fellowship of the Ring</title>
+    <author>J. R. R. Tolkien</author>
+    <genre>fantasy</genre>
+    <price>14.00</price>
+  </book>
+  <book id="b4" year="1969" lang="en">
+    <title>The Left Hand of Darkness</title>
+    <author>Ursula K. Le Guin</author>
+    <genre>science fiction</genre>
+    <price>11.25</price>
+  </book>
+</library>

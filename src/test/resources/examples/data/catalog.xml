@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="../xsl/v1-books.xsl"?>
+<library>
+  <book id="c1" year="1951" lang="en">
+    <title>Foundation</title>
+    <author>Isaac Asimov</author>
+    <genre>science fiction</genre>
+    <price>8.00</price>
+  </book>
+</library>

@@ -1,0 +1,24 @@
+// Transformation scenarios for `xslt run` and the XSLT debugger.
+// Paths are relative to the folder that holds .zed/.
+{
+  "scenarios": [
+    {
+      "name": "books by genre (1.0)",
+      "stylesheet": "xsl/v1-books.xsl",
+      "source": "data/books.xml",
+      "output": "out/books.html",
+      "params": { "title": "My library" }
+    },
+    {
+      "name": "authors (2.0)",
+      "stylesheet": "xsl/v2-group.xsl",
+      "source": "data/books.xml",
+      "params": { "currency": "€" }
+    },
+    {
+      "name": "decades (3.0)",
+      "stylesheet": "xsl/v3-main.xsl",
+      "initialTemplate": "xsl:initial-template"
+    }
+  ]
+}
