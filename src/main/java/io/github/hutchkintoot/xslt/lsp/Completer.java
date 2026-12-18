@@ -339,12 +339,22 @@ final class Completer {
             ci.setSortText("2" + label);
             out.add(ci);
         }
+        // stylesheet functions, matched and named by namespace URI as bound at the cursor
+        String typedUri = nsPrefix == null ? null : Symbols.prefixUri(el, nsPrefix);
+        Set<String> seenFns = new LinkedHashSet<>();
         for (Decl d : Symbols.globals(tree, SymKind.FUNCTION)) {
-            String name = d.name();
-            if (nsPrefix != null && !name.startsWith(nsPrefix + ":")) continue;
-            CompletionItem ci = item(name, CompletionItemKind.Method, LspUtil.declSummary(d));
-            ci.setDetail("stylesheet function, arity " + d.arity());
-            ci.setTextEdit(Either.forLeft(new TextEdit(range, name + (d.arity() == 0 ? "()" : "($1)$0"))));
+            if (!seenFns.add(d.expanded() + "#" + d.arity())) continue; // overridden by import
+            String name;
+            if (nsPrefix != null) {
+                if (typedUri == null || !typedUri.equals(Symbols.namespaceOf(d.expanded()))) continue;
+                name = nsPrefix + ":" + Symbols.localOf(d.expanded());
+            } else {
+                name = LspUtil.functionName(el, d.expanded(), version);
+                if (name == null) continue;
+            }
+            CompletionItem ci = item(name, CompletionItemKind.Method, LspUtil.functionDeclDoc(d, name));
+            ci.setDetail(Symbols.signature(d, name));
+            ci.setTextEdit(Either.forLeft(new TextEdit(range, LspUtil.functionSnippet(d, name))));
             ci.setInsertTextFormat(InsertTextFormat.Snippet);
             ci.setSortText("1" + name);
             out.add(ci);

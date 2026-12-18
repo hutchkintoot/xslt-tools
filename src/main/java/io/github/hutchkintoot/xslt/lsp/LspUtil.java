@@ -87,9 +87,50 @@ final class LspUtil {
             }
         }
         sb.append("\n```");
-        String file = d.module().path() == null ? d.module().uri.toString() : d.module().path().getFileName().toString();
-        sb.append("\n\n").append(file).append(":").append(d.module().doc.line(d.nameStart()) + 1);
+        sb.append("\n\n").append(fileLine(d));
         return sb.toString();
+    }
+
+    /**
+     * How a function with this expanded name ("{uri}local") is written on element e: with a prefix
+     * bound to its URI there, else as {@code Q{uri}local} in XPath 3.0, else null (not callable as written).
+     */
+    static String functionName(XmlDoc.Element e, String expanded, double version) {
+        String uri = Symbols.namespaceOf(expanded);
+        String local = Symbols.localOf(expanded);
+        for (XmlDoc.Element x = e; x != null; x = x.parent) {
+            for (var en : x.nsDecls.entrySet()) {
+                String p = en.getKey();
+                if (!p.isEmpty() && en.getValue().equals(uri) && uri.equals(e.resolvePrefix(p))) return p + ":" + local;
+            }
+        }
+        return version >= 3.0 - 1e-9 ? "Q{" + uri + "}" + local : null;
+    }
+
+    /** Hover and completion documentation for a stylesheet function: signature, doc text, location. */
+    static String functionDeclDoc(Symbols.Decl d, String displayName) {
+        StringBuilder sb = new StringBuilder("```xquery\n").append(Symbols.signature(d, displayName)).append("\n```");
+        String doc = Symbols.docOf(d);
+        if (doc != null) sb.append("\n\n").append(doc);
+        sb.append("\n\n").append(fileLine(d));
+        return sb.toString();
+    }
+
+    private static String fileLine(Symbols.Decl d) {
+        String file = d.module().path() == null ? d.module().uri.toString() : d.module().path().getFileName().toString();
+        return file + ":" + (d.module().doc.line(d.nameStart()) + 1);
+    }
+
+    /** A snippet calling the function, with a placeholder per parameter: {@code f:x(${1:\$a}, ${2:\$b})$0}. */
+    static String functionSnippet(Symbols.Decl d, String displayName) {
+        List<Symbols.Param> ps = Symbols.params(d);
+        if (ps.isEmpty()) return displayName + "()";
+        StringBuilder sb = new StringBuilder(displayName.replace("$", "\\$").replace("}", "\\}")).append('(');
+        for (int i = 0; i < ps.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append("${").append(i + 1).append(":\\$").append(ps.get(i).name().replace("}", "\\}")).append('}');
+        }
+        return sb.append(")$0").toString();
     }
 
     static String functionDoc(Catalogue.FunctionDef f) {

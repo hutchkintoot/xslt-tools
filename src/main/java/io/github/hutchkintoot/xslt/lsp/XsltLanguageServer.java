@@ -281,9 +281,21 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
                     List<Decl> ds = Symbols.resolve(r, ws.tree(m.uri));
                     if (!ds.isEmpty()) {
                         StringBuilder sb = new StringBuilder();
+                        boolean call = r.kind() == SymKind.FUNCTION && !r.isDecl();
+                        if (call && r.arity() >= 0 && ds.stream().noneMatch(d -> d.arity() == r.arity())) {
+                            sb.append("*No declaration of ").append(r.name()).append(" takes ").append(r.arity())
+                                    .append(r.arity() == 1 ? " argument" : " arguments").append("; declared arities: ")
+                                    .append(String.join(", ", ds.stream().map(d -> String.valueOf(d.arity())).distinct().toList()))
+                                    .append(".*\n\n---\n\n");
+                        }
                         for (Decl d : ds) {
-                            if (!sb.isEmpty()) sb.append("\n\n---\n\n");
-                            sb.append(LspUtil.declSummary(d));
+                            if (!sb.isEmpty() && !sb.toString().endsWith("---\n\n")) sb.append("\n\n---\n\n");
+                            if (r.kind() == SymKind.FUNCTION) {
+                                String name = call ? r.name() : d.name();
+                                sb.append(LspUtil.functionDeclDoc(d, name));
+                            } else {
+                                sb.append(LspUtil.declSummary(d));
+                            }
                         }
                         md = sb.toString();
                     } else if (r.kind() == SymKind.FUNCTION || r.kind() == SymKind.VARIABLE) {
