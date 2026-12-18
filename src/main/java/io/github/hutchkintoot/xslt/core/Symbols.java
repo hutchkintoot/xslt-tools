@@ -484,6 +484,122 @@ public final class Symbols {
         return out;
     }
 
+    // ------------------------------------------------------------------ function signatures and docs
+
+    /** Oxygen's XSLT documentation schema (xd:doc). */
+    public static final String XD_NS = "http://www.oxygenxml.com/ns/doc/xsl";
+
+    /** A parameter of a stylesheet function or template; {@code as} is null when not declared. */
+    public record Param(String name, String as) {}
+
+    public static List<Param> params(Decl d) {
+        List<Param> out = new ArrayList<>();
+        if (d.element() == null) return out;
+        for (Element p : d.element().xslChildren("param")) {
+            String n = p.attrValue("name");
+            String as = p.attrValue("as");
+            out.add(new Param(n == null ? "" : n.trim(), as == null || as.isBlank() ? null : as.trim()));
+        }
+        return out;
+    }
+
+    /** {@code name($a as xs:string, $n) as xs:string}, with the given display name. */
+    public static String signature(Decl d, String displayName) {
+        StringBuilder sb = new StringBuilder(displayName).append('(');
+        List<Param> ps = params(d);
+        for (int i = 0; i < ps.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append('$').append(ps.get(i).name());
+            if (ps.get(i).as() != null) sb.append(" as ").append(ps.get(i).as());
+        }
+        sb.append(')');
+        String as = d.element() == null ? null : d.element().attrValue("as");
+        if (as != null && !as.isBlank()) sb.append(" as ").append(as.trim());
+        return sb.toString();
+    }
+
+    /**
+     * Documentation written for a top-level declaration: an xd:doc element just before it (its
+     * xd:short and xd:detail, or all its text), or else an XML comment directly before it. Null if none.
+     */
+    public static String docOf(Decl d) {
+        Element e = d.element();
+        if (e == null || e.parent == null) return null;
+        String t = d.module().text;
+        List<Element> sibs = e.parent.children;
+        int idx = sibs.indexOf(e);
+        Element prev = idx > 0 ? sibs.get(idx - 1) : null;
+        int gapStart = prev != null ? prev.effectiveEnd(t.length()) : Math.max(e.parent.startTagEnd, 0);
+        if (prev != null && prev.localName().equals("doc") && XD_NS.equals(prev.namespaceUri())
+                && onlyWhitespaceAndComments(t, gapStart, e.start)) {
+            StringBuilder sb = new StringBuilder();
+            for (Element c : prev.children) {
+                boolean xd = XD_NS.equals(c.namespaceUri());
+                if (xd && (c.localName().equals("short") || c.localName().equals("detail"))) {
+                    String s = textContent(t, c);
+                    if (!s.isEmpty()) sb.append(sb.isEmpty() ? "" : "\n\n").append(s);
+                }
+            }
+            String s = sb.isEmpty() ? textContent(t, prev) : sb.toString();
+            return s.isEmpty() ? null : s;
+        }
+        // an XML comment, with only whitespace between it and the declaration
+        int i = e.start;
+        while (i > gapStart && Character.isWhitespace(t.charAt(i - 1))) i--;
+        if (i - 3 >= gapStart && t.startsWith("-->", i - 3)) {
+            int open = t.lastIndexOf("<!--", i - 3);
+            if (open >= gapStart) {
+                String s = collapse(t.substring(open + 4, i - 3));
+                return s.isEmpty() ? null : s;
+            }
+        }
+        return null;
+    }
+
+    private static boolean onlyWhitespaceAndComments(String t, int from, int to) {
+        int i = from;
+        while (i < to) {
+            if (Character.isWhitespace(t.charAt(i))) i++;
+            else if (t.startsWith("<!--", i)) {
+                int c = t.indexOf("-->", i + 4);
+                if (c < 0 || c + 3 > to) return false;
+                i = c + 3;
+            } else return false;
+        }
+        return true;
+    }
+
+    /** The character content of an element, without markup or comments, whitespace collapsed. */
+    private static String textContent(String t, Element e) {
+        if (e.selfClosing || e.startTagEnd < 0) return "";
+        int end = e.end >= 0 ? t.lastIndexOf("</", e.end - 1) : t.length();
+        if (end < e.startTagEnd) end = e.startTagEnd;
+        String inner = t.substring(e.startTagEnd, end)
+                .replaceAll("(?s)<!--.*?-->", "")
+                .replaceAll("(?s)<!\\[CDATA\\[(.*?)]]>", "$1")
+                .replaceAll("(?s)<[^>]*>", " ");
+        return collapse(XmlDoc.unescape(inner));
+    }
+
+    /** Collapses whitespace within lines and keeps blank lines as paragraph breaks. */
+    private static String collapse(String s) {
+        StringBuilder out = new StringBuilder();
+        for (String para : s.trim().split("\\n\\s*\\n")) {
+            String p = para.trim().replaceAll("\\s+", " ");
+            if (p.isEmpty()) continue;
+            if (!out.isEmpty()) out.append("\n\n");
+            out.append(p);
+        }
+        return out.toString();
+    }
+
+    /** The URI that a prefix stands for on element e, with the standard XPath prefixes as fallback. */
+    public static String prefixUri(Element e, String prefix) {
+        String exp = expand(e, prefix + ":x", false);
+        String uri = namespaceOf(exp);
+        return uri.startsWith("?") ? null : uri;
+    }
+
     /** Names that the cursor must not be renamed to or from. */
     public static final Set<SymKind> RENAMEABLE = Set.of(SymKind.VARIABLE, SymKind.FUNCTION, SymKind.TEMPLATE,
             SymKind.MODE, SymKind.KEY, SymKind.ATTRIBUTE_SET);

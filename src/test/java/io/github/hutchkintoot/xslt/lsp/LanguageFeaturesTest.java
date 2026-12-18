@@ -104,6 +104,80 @@ class LanguageFeaturesTest {
         assertTrue(labels("xsl/v2-group.xsl", at).contains("footer"));
     }
 
+    /** A module that includes common.xsl (functions in urn:example:functions) and binds its own prefixes. */
+    static final String INCLUDER = """
+            <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+                            xmlns:my="urn:example:functions" xmlns:f="urn:other">
+              <xsl:include href="common.xsl"/>
+              <xsl:template match="/">
+                <xsl:value-of select="EXPR"/>
+              </xsl:template>
+            </xsl:stylesheet>""";
+
+    List<CompletionItem> items(String rel, int offset) {
+        return new Completer(ws).complete(ws.module(uri(rel)), offset);
+    }
+
+    @Test
+    void functionCompletionMatchesNamespaceUriAtTheCursor() {
+        int at = open("xsl/includer.xsl", INCLUDER.replace("EXPR", "my:|"));
+        List<String> l = labels("xsl/includer.xsl", at);
+        assertTrue(l.containsAll(List.of("my:money", "my:label")), l.toString());
+
+        at = open("xsl/includer.xsl", INCLUDER.replace("EXPR", "f:|"));
+        l = labels("xsl/includer.xsl", at);
+        assertFalse(l.stream().anyMatch(s -> s.endsWith(":money")), "f is bound to another URI here: " + l);
+
+        // without a prefix typed, the name uses the prefix bound at the cursor
+        at = open("xsl/includer.xsl", INCLUDER.replace("EXPR", "|"));
+        l = labels("xsl/includer.xsl", at);
+        assertTrue(l.contains("my:money"), l.toString());
+        assertFalse(l.contains("f:money"), l.toString());
+    }
+
+    @Test
+    void functionCompletionShowsSignatureAndParameterPlaceholders() {
+        int at = open("xsl/includer.xsl", INCLUDER.replace("EXPR", "my:|"));
+        CompletionItem money = items("xsl/includer.xsl", at).stream().filter(c -> c.getLabel().equals("my:money")).findFirst().orElseThrow();
+        assertEquals("my:money($amount as xs:decimal) as xs:string", money.getDetail());
+        assertTrue(money.getDocumentation().getRight().getValue().contains("Formats an amount as money"));
+
+        CompletionItem label = items("xsl/includer.xsl", at).stream().filter(c -> c.getLabel().equals("my:label")).findFirst().orElseThrow();
+        assertEquals("my:label(${1:\\$name}, ${2:\\$n})$0", label.getTextEdit().getLeft().getNewText());
+        LspUtil.toPlainText(label);
+        assertEquals("my:label($name, $n)", label.getTextEdit().getLeft().getNewText());
+    }
+
+    String hover(String rel, int offset) throws Exception {
+        XsltLanguageServer server = new XsltLanguageServer();
+        server.ws.addRoot(EXAMPLES);
+        Workspace.Module m = ws.module(uri(rel));
+        server.ws.setOpen(uri(rel), m.text);
+        var pos = LspUtil.pos(m.doc, offset);
+        var h = server.hover(new org.eclipse.lsp4j.HoverParams(new org.eclipse.lsp4j.TextDocumentIdentifier(uri(rel).toString()), pos)).get();
+        return h == null ? null : h.getContents().getRight().getValue();
+    }
+
+    @Test
+    void hoverShowsFunctionSignatureAndDocs() throws Exception {
+        Workspace.Module m = ws.module(uri("xsl/v2-group.xsl"));
+        String md = hover("xsl/v2-group.xsl", m.text.indexOf("f:money($total)") + 3);
+        assertTrue(md.contains("f:money($amount as xs:decimal) as xs:string"), md);
+        assertTrue(md.contains("Formats an amount as money, in the currency given by $currency."), md);
+
+        int at = open("xsl/includer.xsl", INCLUDER.replace("EXPR", "|my:label('books', 3)"));
+        md = hover("xsl/includer.xsl", at + 4);
+        assertTrue(md.contains("my:label($name as xs:string, $n as xs:integer) as xs:string"), md);
+        assertTrue(md.contains("A label with a count, such as \"books (3)\"."), md);
+    }
+
+    @Test
+    void hoverReportsArityMismatch() throws Exception {
+        int at = open("xsl/includer.xsl", INCLUDER.replace("EXPR", "|my:money(1, 2)"));
+        String md = hover("xsl/includer.xsl", at + 4);
+        assertTrue(md.contains("No declaration of my:money takes 2 arguments; declared arities: 1."), md);
+    }
+
     @Test
     void definitionAcrossInclude() {
         // f:money is called in v2-group.xsl and declared in common.xsl
