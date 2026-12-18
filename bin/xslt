@@ -1,12 +1,39 @@
 #!/bin/sh
 # Launcher for xslt-tools: xslt run | scenarios | lsp | dap | version
-# Finds the jar in $XSLT_TOOLS_JAR, next to this script, or in ~/.local/share/xslt-tools.
-here=$(dirname "$(readlink -f "$0")")
-jar=${XSLT_TOOLS_JAR:-}
-if [ -z "$jar" ]; then
-  for j in "$here"/xslt-tools*-all.jar "$here"/xslt-tools.jar "${XDG_DATA_HOME:-$HOME/.local/share}/xslt-tools/xslt-tools.jar"; do
+#
+# Which jar it runs:
+#   1. $XSLT_TOOLS_JAR, if set.
+#   2. A jar next to this script (xslt-tools-VERSION-all.jar or xslt-tools.jar).
+#   3. Otherwise the most recently installed of
+#        ~/.local/share/xslt-tools/xslt-tools.jar   (make install, or installed by hand)
+#        the jar the Zed extension downloaded       (so Zed users need only this script)
+#      Newest file wins, so a fresh `make install` beats an older download and a
+#      Zed update beats an older install.
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+
+if [ -n "${XSLT_TOOLS_JAR:-}" ]; then
+  jar=$XSLT_TOOLS_JAR
+else
+  here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+  jar=
+  for j in "$here"/xslt-tools*-all.jar "$here"/xslt-tools.jar; do
     [ -f "$j" ] && { jar=$j; break; }
   done
+  if [ -z "$jar" ]; then
+    newest=
+    for j in "$data/xslt-tools/xslt-tools.jar" \
+             "$data"/zed/extensions/work/xslt-saxon/xslt-tools-*.jar \
+             "$HOME"/.var/app/dev.zed.Zed/data/zed/extensions/work/xslt-saxon/xslt-tools-*.jar \
+             "$HOME/Library/Application Support/Zed/extensions/work/xslt-saxon"/xslt-tools-*.jar; do
+      [ -f "$j" ] || continue
+      if [ -z "$newest" ] || [ "$j" -nt "$newest" ]; then newest=$j; fi
+    done
+    jar=$newest
+  fi
 fi
-[ -n "$jar" ] || { echo "xslt: cannot find xslt-tools.jar (set XSLT_TOOLS_JAR)" >&2; exit 2; }
+
+if [ -z "$jar" ]; then
+  echo "xslt: cannot find xslt-tools.jar. Install it in $data/xslt-tools/, open an XSLT file in Zed with the XSLT extension, or set XSLT_TOOLS_JAR." >&2
+  exit 2
+fi
 exec "${JAVA:-java}" ${XSLT_JVM_OPTS:--Xss8m -XX:+UseSerialGC} -jar "$jar" "$@"

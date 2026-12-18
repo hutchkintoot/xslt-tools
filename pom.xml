@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.hutchkintoot</groupId>
   <artifactId>xslt-tools</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 
   <name>xslt-tools</name>
   <description>XSLT 1.0-3.0 tooling on Saxon-HE: a transformation runner with scenarios, a language server (LSP) and a debug adapter (DAP), for any editor.</description>

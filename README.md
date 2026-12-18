@@ -20,7 +20,12 @@ install -D -m 755 xslt ~/.local/bin/xslt
 xslt version
 ```
 
-The `xslt` launcher looks for the jar in `$XSLT_TOOLS_JAR`, next to itself, and in `~/.local/share/xslt-tools/`. `JAVA` picks the java binary, and `XSLT_JVM_OPTS` replaces the default JVM options (`-Xss8m -XX:+UseSerialGC`).
+The `xslt` launcher picks the jar like this:
+1. `$XSLT_TOOLS_JAR`, if set.
+2. A jar next to the launcher.
+3. Otherwise the most recently installed of `~/.local/share/xslt-tools/xslt-tools.jar` and the jar the [Zed extension](https://github.com/hutchkintoot/zed-xslt) downloaded. So with the Zed extension, the launcher is all you need to install, and it follows the extension's updates.
+
+`JAVA` picks the java binary, and `XSLT_JVM_OPTS` replaces the default JVM options (`-Xss8m -XX:+UseSerialGC`).
 
 From source: `make install` (needs Maven) builds the jar and installs both files in those places.
 
@@ -30,7 +35,7 @@ As a library from Maven Central:
 <dependency>
   <groupId>io.github.hutchkintoot</groupId>
   <artifactId>xslt-tools</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
