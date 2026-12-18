@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hutchkintoot/xslt-tools/blob/main/schemas/scenarios.schema.json",
+  "title": "xslt-tools transformation scenarios",
+  "description": "Contents of .xslt/scenarios.json (or .zed/xslt.json). // line comments are allowed. Relative paths are resolved against the folder holding .xslt/ (or .zed/).",
+  "type": "object",
+  "required": [
+    "scenarios"
+  ],
+  "properties": {
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "stylesheet"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name shown by `xslt scenarios` and used with `xslt run --scenario` and the debugger's `scenario`."
+          },
+          "stylesheet": {
+            "type": "string",
+            "description": "The stylesheet to run."
+          },
+          "source": {
+            "type": "string",
+            "description": "The source document. Leave out when the stylesheet starts from an initial template."
+          },
+          "output": {
+            "type": "string",
+            "description": "Where to write the result. Without it, the result goes to standard output."
+          },
+          "params": {
+            "type": "object",
+            "description": "Stylesheet parameters. A value is a string; a key written as \"?name\" makes the value an XPath expression instead.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "initialTemplate": {
+            "type": "string",
+            "description": "Named template to start from, such as \"xsl:initial-template\" or \"main\"."
+          },
+          "initialMode": {
+            "type": "string",
+            "description": "Mode in which to apply templates to the source document."
+          }
+        }
+      }
+    }
+  }
+}

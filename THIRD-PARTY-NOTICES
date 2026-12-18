@@ -1,0 +1,30 @@
+Third-party software
+====================
+
+xslt-tools is MIT licensed (see LICENSE). The runnable jar (xslt-tools-VERSION-all.jar)
+also contains the following libraries, unmodified, under their own licences. The plain
+library jar contains none of them; Maven resolves them as ordinary dependencies.
+The licence texts are in licenses/ (in the jars: META-INF/xslt-tools/licenses/).
+
+Saxon-HE 12.9 (net.sf.saxon:Saxon-HE)
+  Copyright Saxonica Limited
+  Mozilla Public License 2.0 (licenses/MPL-2.0.txt)
+  Source code: https://github.com/Saxonica/Saxon-HE
+
+XML Resolver 5.3.3 (org.xmlresolver:xmlresolver, including its data jar)
+  Copyright Norman Walsh
+  Apache License 2.0 (licenses/Apache-2.0.txt)
+
+Eclipse LSP4J 1.0.0 (org.eclipse.lsp4j, .jsonrpc, .debug, .jsonrpc.debug)
+  Copyright Eclipse Foundation and others
+  Eclipse Public License 2.0 or Eclipse Distribution License 1.0 (BSD-3-Clause),
+  at your option (licenses/LSP4J-EPL-2.0-OR-EDL-1.0.txt)
+  Source code: https://github.com/eclipse-lsp4j/lsp4j
+
+Gson 2.15.0 (com.google.code.gson:gson)
+  Copyright Google LLC
+  Apache License 2.0 (licenses/Apache-2.0.txt)
+
+Error Prone annotations 2.50.0 (com.google.errorprone:error_prone_annotations)
+  Copyright Google LLC
+  Apache License 2.0 (licenses/Apache-2.0.txt)

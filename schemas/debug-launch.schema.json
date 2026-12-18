@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hutchkintoot/xslt-tools/blob/main/schemas/debug-launch.schema.json",
+  "title": "xslt-tools debug adapter: launch arguments",
+  "type": "object",
+  "properties": {
+    "request": {
+      "type": "string",
+      "enum": [
+        "launch"
+      ],
+      "default": "launch"
+    },
+    "file": {
+      "type": "string",
+      "description": "A stylesheet or XML document to run, resolved like `xslt run`: its scenario in .xslt/scenarios.json or .zed/xslt.json, the stylesheet's initial template, or the document's xml-stylesheet processing instruction. Usually the current file (\"$ZED_FILE\" in Zed, \"${file}\" in VS Code and nvim-dap)."
+    },
+    "scenario": {
+      "type": "string",
+      "description": "Name of a transformation scenario in .xslt/scenarios.json or .zed/xslt.json."
+    },
+    "stylesheet": {
+      "type": "string",
+      "description": "The stylesheet to run (instead of file or scenario). Relative to cwd."
+    },
+    "source": {
+      "type": "string",
+      "description": "The source XML document. Relative to cwd."
+    },
+    "output": {
+      "type": "string",
+      "description": "Where to write the principal result. Without it, the result goes to the debug console."
+    },
+    "params": {
+      "type": "object",
+      "description": "Stylesheet parameters. A name starting with '?' takes an XPath expression, e.g. {\"?limit\": \"10\"}.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "initialTemplate": {
+      "type": "string",
+      "description": "Named template to start with (\"xsl:initial-template\" or a name)."
+    },
+    "initialMode": {
+      "type": "string",
+      "description": "Mode to start in."
+    },
+    "stopOnEntry": {
+      "type": "boolean",
+      "default": false,
+      "description": "Stop at the first instruction."
+    },
+    "showContextFrame": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the context node as a stack frame, so selecting it opens the source document at that node."
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Folder that relative paths are resolved against. Defaults to the debug adapter's working directory."
+    }
+  }
+}

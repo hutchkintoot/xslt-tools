@@ -1,0 +1,12 @@
+#!/bin/sh
+# Launcher for xslt-tools: xslt run | scenarios | lsp | dap | version
+# Finds the jar in $XSLT_TOOLS_JAR, next to this script, or in ~/.local/share/xslt-tools.
+here=$(dirname "$(readlink -f "$0")")
+jar=${XSLT_TOOLS_JAR:-}
+if [ -z "$jar" ]; then
+  for j in "$here"/xslt-tools*-all.jar "$here"/xslt-tools.jar "${XDG_DATA_HOME:-$HOME/.local/share}/xslt-tools/xslt-tools.jar"; do
+    [ -f "$j" ] && { jar=$j; break; }
+  done
+fi
+[ -n "$jar" ] || { echo "xslt: cannot find xslt-tools.jar (set XSLT_TOOLS_JAR)" >&2; exit 2; }
+exec "${JAVA:-java}" ${XSLT_JVM_OPTS:--Xss8m -XX:+UseSerialGC} -jar "$jar" "$@"
