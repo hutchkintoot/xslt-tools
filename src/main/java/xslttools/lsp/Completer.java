@@ -333,7 +333,7 @@ final class Completer {
             String label = nsPrefix != null && nsPrefix.equals("fn") ? "fn:" + f.name() : f.name();
             CompletionItem ci = item(label, CompletionItemKind.Function, LspUtil.functionDoc(f));
             ci.setDetail(f.signatures().get(0));
-            boolean noArgs = f.signatures().stream().allMatch(sig -> sig.contains("()"));
+            boolean noArgs = f.signatures().stream().allMatch(sig -> sig.indexOf("()") == sig.indexOf('('));
             ci.setTextEdit(Either.forLeft(new TextEdit(range, label + (noArgs ? "()" : "($1)$0"))));
             ci.setInsertTextFormat(InsertTextFormat.Snippet);
             ci.setSortText("2" + label);

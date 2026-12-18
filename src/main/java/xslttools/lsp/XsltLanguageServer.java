@@ -51,6 +51,7 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
     final Workspace ws = new Workspace();
     private final Validator validator = new Validator(ws);
     private final Completer completer = new Completer(ws);
+    private volatile boolean snippetSupport = true;
     private LanguageClient client;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "xslt-ls-validate");
@@ -76,6 +77,7 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
         } else if (params.getRootUri() != null) {
             addRoot(params.getRootUri());
         }
+        snippetSupport = snippetSupport(params.getCapabilities());
         if (params.getInitializationOptions() instanceof com.google.gson.JsonObject o && o.has("validateDelayMs")) {
             validateDelayMs = o.get("validateDelayMs").getAsInt();
         }
@@ -91,6 +93,16 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
         caps.setRenameProvider(new RenameOptions(true));
         ServerInfo info = new ServerInfo("xslt-ls", Main.VERSION);
         return CompletableFuture.completedFuture(new InitializeResult(caps, info));
+    }
+
+    /** Whether the client accepts snippet completions (placeholders like {@code $1}). */
+    private static boolean snippetSupport(ClientCapabilities caps) {
+        try {
+            Boolean b = caps.getTextDocument().getCompletion().getCompletionItem().getSnippetSupport();
+            return b != null && b;
+        } catch (NullPointerException e) {
+            return false;
+        }
     }
 
     private void addRoot(String uri) {
@@ -238,7 +250,9 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
         return async(() -> {
             At at = at(p.getTextDocument(), p.getPosition());
             if (at == null) return Either.forLeft(List.of());
-            return Either.forRight(new CompletionList(false, completer.complete(at.module, at.offset)));
+            List<CompletionItem> items = completer.complete(at.module, at.offset);
+            if (!snippetSupport) items.forEach(LspUtil::toPlainText);
+            return Either.forRight(new CompletionList(false, items));
         });
     }
 

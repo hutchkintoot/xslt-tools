@@ -23,7 +23,7 @@ public final class SaxonRunner {
             return displayPath(systemId);
         }
 
-        /** "path:line:col: error CODE: message", the form Zed's terminal turns into links. */
+        /** "path:line:col: error CODE: message", the form most editors and terminals turn into links. */
         public String format() {
             StringBuilder sb = new StringBuilder();
             if (systemId != null) {

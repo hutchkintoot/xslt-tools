@@ -153,7 +153,7 @@ public final class Workspace {
         return new ArrayList<>(all);
     }
 
-    private static final Set<String> SKIP_DIRS = Set.of(".git", "node_modules", "target", "build", ".idea", ".zed", "out", "dist");
+    private static final Set<String> SKIP_DIRS = Set.of(".git", "node_modules", "target", "build", ".idea", ".zed", ".xslt", ".vscode", "out", "dist");
 
     private static void scan(Path root, Set<URI> found) {
         if (!Files.isDirectory(root)) return;

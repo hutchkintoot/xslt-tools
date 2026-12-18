@@ -1,5 +1,7 @@
 package xslttools.lsp;
 
+import org.eclipse.lsp4j.CompletionItem;
+import org.eclipse.lsp4j.InsertTextFormat;
 import org.eclipse.lsp4j.Location;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.Range;
@@ -10,6 +12,42 @@ import xslttools.core.XmlDoc;
 import java.util.List;
 
 final class LspUtil {
+
+    /** Rewrites a snippet completion as plain text, for clients without snippet support. */
+    static void toPlainText(CompletionItem ci) {
+        if (ci.getInsertTextFormat() != InsertTextFormat.Snippet) return;
+        if (ci.getInsertText() != null) ci.setInsertText(snippetToPlain(ci.getInsertText()));
+        if (ci.getTextEdit() != null && ci.getTextEdit().isLeft()) {
+            var te = ci.getTextEdit().getLeft();
+            te.setNewText(snippetToPlain(te.getNewText()));
+        }
+        ci.setInsertTextFormat(InsertTextFormat.PlainText);
+    }
+
+    /** Drops tab stops ({@code $1}, {@code $0}), keeps placeholder defaults ({@code ${1:x}} → x), unescapes. */
+    static String snippetToPlain(String s) {
+        StringBuilder out = new StringBuilder(s.length());
+        int depth = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < s.length() && "$}\\".indexOf(s.charAt(i + 1)) >= 0) {
+                out.append(s.charAt(++i));
+            } else if (c == '$' && i + 1 < s.length() && Character.isDigit(s.charAt(i + 1))) {
+                while (i + 1 < s.length() && Character.isDigit(s.charAt(i + 1))) i++;
+            } else if (c == '$' && i + 1 < s.length() && s.charAt(i + 1) == '{') {
+                int j = i + 2;
+                while (j < s.length() && Character.isDigit(s.charAt(j))) j++;
+                if (j < s.length() && s.charAt(j) == ':') j++;
+                i = j - 1; // the default text follows; its closing brace is dropped below
+                depth++;
+            } else if (c == '}' && depth > 0) {
+                depth--;
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
     private LspUtil() {}
 
     static Position pos(XmlDoc doc, int offset) {

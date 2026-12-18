@@ -197,4 +197,22 @@ class LanguageFeaturesTest {
             res.forEach((u, ps) -> assertTrue(ps.isEmpty(), f + ": " + ps));
         }
     }
+
+    @Test
+    void snippetsBecomePlainTextForClientsWithoutSnippets() {
+        assertEquals("count()", LspUtil.snippetToPlain("count($1)$0"));
+        assertEquals("select=\"\"", LspUtil.snippetToPlain("select=\"${1}\"$0"));
+        assertEquals("version=\"3.0\">\n\t\n</x>", LspUtil.snippetToPlain("version=\"${1:3.0}\">\n\t$0\n</x>"));
+        assertEquals("a $b}", LspUtil.snippetToPlain("a \\$b\\}"));
+
+        int at = open("xsl/scratch.xsl", HEAD.formatted("3.0") + "<xsl:template match=\"/\">\n<|\n</xsl:template>\n</xsl:stylesheet>");
+        List<CompletionItem> items = new Completer(ws).complete(ws.module(uri("xsl/scratch.xsl")), at);
+        assertFalse(items.isEmpty());
+        for (CompletionItem ci : items) {
+            LspUtil.toPlainText(ci);
+            String text = ci.getTextEdit() != null ? ci.getTextEdit().getLeft().getNewText() : ci.getInsertText();
+            assertNotEquals(org.eclipse.lsp4j.InsertTextFormat.Snippet, ci.getInsertTextFormat(), ci.getLabel());
+            if (text != null) assertFalse(text.matches("(?s).*\\$\\{?\\d.*"), ci.getLabel() + ": " + text);
+        }
+    }
 }

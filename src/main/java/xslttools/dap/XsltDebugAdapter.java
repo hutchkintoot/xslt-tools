@@ -213,7 +213,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             Scenarios sc = Scenarios.find(start);
             if (file != null) r = RunRequest.resolve(cwd.resolve(file), scenario, sc);
             else r = sc.named(scenario).map(RunRequest::of)
-                    .orElseThrow(() -> new IllegalArgumentException("no scenario named '" + scenario + "' in " + sc.root.resolve(Scenarios.CONFIG)));
+                    .orElseThrow(() -> new IllegalArgumentException("no scenario named '" + scenario + "' in " + sc.file));
         } else {
             throw new IllegalArgumentException("launch configuration needs \"stylesheet\", \"file\" or \"scenario\"");
         }

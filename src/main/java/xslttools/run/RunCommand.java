@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * {@code xslt run <file> [--scenario NAME] [--pick] [--no-open]} and {@code xslt scenarios <file>}.
@@ -111,7 +112,7 @@ public final class RunCommand {
 
     private static String pickScenario(Scenarios scenarios, Path file) throws IOException {
         if (scenarios.list.isEmpty()) {
-            System.err.println("error: no scenarios; create " + scenarios.root.resolve(Scenarios.CONFIG));
+            System.err.println("error: no scenarios; create " + scenarios.file);
             return null;
         }
         List<Scenarios.Scenario> ordered = new ArrayList<>(scenarios.forFile(file));
@@ -147,24 +148,61 @@ public final class RunCommand {
         return 0;
     }
 
+    /**
+     * Opens the output file. {@code XSLT_EDITOR} (a command; the file is appended) wins; otherwise
+     * the editor whose terminal we run in, recognised by the environment it sets. In a plain
+     * terminal nothing is opened.
+     */
     private static void openInEditor(Path p) {
-        String editor = System.getenv().getOrDefault("XSLT_EDITOR", "");
-        List<String> candidates = editor.isBlank() ? List.of("zed", "zeditor") : List.of(editor);
-        for (String c : candidates) {
-            try {
-                // Wait for the editor CLI: it only hands the file to the running editor and
-                // returns. If we exit first, the task terminal closes and SIGHUP kills it.
-                Process proc = new ProcessBuilder(c, p.toString()).inheritIO().start();
-                if (!proc.waitFor(15, java.util.concurrent.TimeUnit.SECONDS))
-                    System.err.println("editor " + c + " still running; leaving it");
-                return;
-            } catch (IOException ignored) {
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
+        Map<String, String> env = System.getenv();
+        String file = p.toString();
+        String custom = env.getOrDefault("XSLT_EDITOR", "").strip();
+        if (!custom.isEmpty()) {
+            List<String> cmd = new ArrayList<>(List.of(custom.split("\\s+")));
+            cmd.add(file);
+            // May be a terminal editor: wait for as long as it runs.
+            if (!launch(cmd, 0)) System.err.println("could not open " + p + " with XSLT_EDITOR=" + custom);
+            return;
         }
-        System.err.println("could not open " + p + " (set XSLT_EDITOR)");
+        for (List<String> cmd : hostEditorCommands(env, file)) {
+            if (launch(cmd, 15)) return;
+        }
+    }
+
+    /** Commands that open a file in the editor hosting this terminal, most specific first. */
+    static List<List<String>> hostEditorCommands(Map<String, String> env, String file) {
+        String term = env.getOrDefault("TERM_PROGRAM", "");
+        List<List<String>> cmds = new ArrayList<>();
+        if (env.containsKey("ZED_TERM") || term.equalsIgnoreCase("zed")) {
+            cmds.add(List.of("zed", file));
+            cmds.add(List.of("zeditor", file));
+        }
+        if (term.equals("vscode")) cmds.add(List.of("code", "--reuse-window", file));
+        if (env.containsKey("NVIM")) cmds.add(List.of("nvim", "--server", env.get("NVIM"), "--remote", file));
+        if (env.containsKey("INSIDE_EMACS")) cmds.add(List.of("emacsclient", "--no-wait", file));
+        return cmds;
+    }
+
+    /**
+     * Runs an editor command and waits for it ({@code timeoutSeconds} 0: no limit). Editor CLIs
+     * hand the file to the running editor and return; if we exited first, the task terminal
+     * would close and SIGHUP would kill them on the way. Returns false if it could not start.
+     */
+    private static boolean launch(List<String> cmd, int timeoutSeconds) {
+        Process proc;
+        try {
+            proc = new ProcessBuilder(cmd).inheritIO().start();
+        } catch (IOException e) {
+            return false;
+        }
+        try {
+            if (timeoutSeconds == 0) proc.waitFor();
+            else if (!proc.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS))
+                System.err.println(cmd.get(0) + " still running; leaving it");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return true;
     }
 
     private static int usage(String msg) {

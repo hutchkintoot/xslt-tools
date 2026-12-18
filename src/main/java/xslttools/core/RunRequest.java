@@ -48,7 +48,7 @@ public final class RunRequest {
         file = file.toAbsolutePath().normalize();
         if (scenarioName != null) {
             return scenarios.named(scenarioName).map(RunRequest::of)
-                    .orElseThrow(() -> new Unresolvable("no scenario named '" + scenarioName + "' in " + scenarios.root.resolve(Scenarios.CONFIG)));
+                    .orElseThrow(() -> new Unresolvable("no scenario named '" + scenarioName + "' in " + scenarios.file));
         }
         List<Scenarios.Scenario> matching = scenarios.forFile(file);
         if (!matching.isEmpty()) return of(matching.get(0));
@@ -61,7 +61,7 @@ public final class RunRequest {
             String it = initialTemplateOf(doc);
             if (it == null) {
                 throw new Unresolvable(file + ": no source document. Add a scenario to "
-                        + scenarios.root.resolve(Scenarios.CONFIG)
+                        + scenarios.file
                         + " or give the stylesheet a template named xsl:initial-template (3.0) or main.");
             }
             r.initialTemplate = it;

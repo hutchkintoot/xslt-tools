@@ -14,12 +14,17 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Transformation scenarios, read from {@code .zed/xslt.json} in the project (searched upwards
- * from the file being run). Relative paths are resolved against the folder holding {@code .zed}.
+ * Transformation scenarios, read from {@code .xslt/scenarios.json} in the project, or from
+ * {@code .zed/xslt.json} (searched upwards from the file being run; the first folder holding
+ * either wins, and {@code .xslt/scenarios.json} wins within a folder). Relative paths are
+ * resolved against the folder holding {@code .xslt} or {@code .zed}.
  */
 public final class Scenarios {
 
-    public static final String CONFIG = ".zed/xslt.json";
+    /** Editor-neutral location; also the one suggested when there is no scenario file yet. */
+    public static final String CONFIG = ".xslt/scenarios.json";
+    /** Location used by the Zed extension. */
+    public static final String ZED_CONFIG = ".zed/xslt.json";
 
     public static final class Scenario {
         public String name;
@@ -37,25 +42,30 @@ public final class Scenarios {
     }
 
     public final Path root;
+    /** The scenario file, or where one would go if there is none. */
+    public final Path file;
     public final List<Scenario> list = new ArrayList<>();
 
-    private Scenarios(Path root) {
+    private Scenarios(Path root, Path file) {
         this.root = root;
+        this.file = file;
     }
 
-    /** Finds the nearest {@code .zed/xslt.json} above {@code start}; returns an empty set if none. */
+    /** Finds the nearest scenario file above {@code start}; returns an empty set if none. */
     public static Scenarios find(Path start) throws IOException {
         Path dir = Files.isDirectory(start) ? start : start.toAbsolutePath().getParent();
         for (Path d = dir; d != null; d = d.getParent()) {
-            Path cfg = d.resolve(CONFIG);
-            if (Files.isRegularFile(cfg)) return load(cfg);
+            for (String name : List.of(CONFIG, ZED_CONFIG)) {
+                Path cfg = d.resolve(name);
+                if (Files.isRegularFile(cfg)) return load(cfg);
+            }
         }
-        return new Scenarios(dir);
+        return new Scenarios(dir, dir.resolve(CONFIG));
     }
 
     public static Scenarios load(Path cfg) throws IOException {
         Path root = cfg.toAbsolutePath().getParent().getParent();
-        Scenarios s = new Scenarios(root);
+        Scenarios s = new Scenarios(root, cfg.toAbsolutePath());
         JsonElement json;
         try {
             json = JsonParser.parseString(stripComments(Files.readString(cfg)));
@@ -118,7 +128,7 @@ public final class Scenarios {
         return out;
     }
 
-    /** JSON with // line comments (as Zed's own settings files allow). */
+    /** JSON with // line comments (as many editors' settings files allow). */
     static String stripComments(String s) {
         StringBuilder sb = new StringBuilder();
         boolean inStr = false;
