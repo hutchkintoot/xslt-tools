@@ -31,7 +31,7 @@ public final class Main {
             }
             default -> {
                 System.err.println("""
-                        usage: xslt run <file> [--scenario NAME | --pick] [--open]
+                        usage: xslt run <file> [--scenario NAME | --pick] [--no-open]
                                xslt scenarios [dir]
                                xslt lsp        (language server on stdio)
                                xslt dap        (debug adapter on stdio)

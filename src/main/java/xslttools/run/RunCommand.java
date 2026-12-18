@@ -16,20 +16,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code xslt run <file> [--scenario NAME] [--pick] [--open]} and {@code xslt scenarios <file>}.
+ * {@code xslt run <file> [--scenario NAME] [--pick] [--no-open]} and {@code xslt scenarios <file>}.
  * Exit codes: 0 ok, 1 transformation or compile error, 2 usage or configuration problem.
  */
 public final class RunCommand {
 
     public static int run(List<String> args) throws IOException {
         String file = null, scenario = null;
-        boolean pick = false, open = false;
+        boolean pick = false, open = true;
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
             switch (a) {
                 case "--scenario", "-s" -> scenario = i + 1 < args.size() ? args.get(++i) : null;
                 case "--pick" -> pick = true;
                 case "--open" -> open = true;
+                case "--no-open" -> open = false;
                 default -> {
                     if (a.startsWith("-")) return usage("unknown option " + a);
                     file = a;
@@ -151,9 +152,16 @@ public final class RunCommand {
         List<String> candidates = editor.isBlank() ? List.of("zed", "zeditor") : List.of(editor);
         for (String c : candidates) {
             try {
-                new ProcessBuilder(c, p.toString()).inheritIO().start();
+                // Wait for the editor CLI: it only hands the file to the running editor and
+                // returns. If we exit first, the task terminal closes and SIGHUP kills it.
+                Process proc = new ProcessBuilder(c, p.toString()).inheritIO().start();
+                if (!proc.waitFor(15, java.util.concurrent.TimeUnit.SECONDS))
+                    System.err.println("editor " + c + " still running; leaving it");
                 return;
             } catch (IOException ignored) {
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
             }
         }
         System.err.println("could not open " + p + " (set XSLT_EDITOR)");
@@ -161,7 +169,7 @@ public final class RunCommand {
 
     private static int usage(String msg) {
         System.err.println("error: " + msg);
-        System.err.println("usage: xslt run <file> [--scenario NAME | --pick] [--open]");
+        System.err.println("usage: xslt run <file> [--scenario NAME | --pick] [--no-open]");
         return 2;
     }
 }
