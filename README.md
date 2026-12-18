@@ -181,7 +181,7 @@ make install    # build and install the jar and the launcher in ~/.local
 
 The test fixtures in `src/test/resources/examples/` double as examples: stylesheets for each version, an include/import tree, broken stylesheets, and scenarios.
 
-Releases: pushing a tag `vX.Y.Z` builds the jars, attaches the runnable jar and the launcher to a GitHub release, and publishes to Maven Central (`.github/workflows/release.yml`).
+Releases: pushing a tag `vX.Y.Z` that matches the pom version builds, signs and publishes the jars to Maven Central, then publishes a GitHub release with the runnable jar and the launcher (`.github/workflows/release.yml`, which lists the secrets it needs).
 
 ## License
 
