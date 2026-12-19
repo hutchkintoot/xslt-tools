@@ -46,6 +46,13 @@
       "type": "string",
       "description": "Mode to start in."
     },
+    "catalogs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "XML catalogs to use instead of the project's (the catalogs list of its scenario file, or else XML_CATALOG_FILES). Relative to cwd. An empty list turns catalogs off."
+    },
     "stopOnEntry": {
       "type": "boolean",
       "default": false,

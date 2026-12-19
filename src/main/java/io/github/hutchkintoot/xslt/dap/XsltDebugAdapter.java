@@ -29,6 +29,7 @@ import org.eclipse.lsp4j.debug.launch.DSPLauncher;
 import org.eclipse.lsp4j.debug.services.IDebugProtocolClient;
 import org.eclipse.lsp4j.debug.services.IDebugProtocolServer;
 import org.eclipse.lsp4j.jsonrpc.Launcher;
+import io.github.hutchkintoot.xslt.core.Catalogs;
 import io.github.hutchkintoot.xslt.core.RunRequest;
 import io.github.hutchkintoot.xslt.core.SaxonRunner;
 import io.github.hutchkintoot.xslt.core.Scenarios;
@@ -200,6 +201,10 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         return s.isEmpty() ? null : s;
     }
 
+    private static String expandHome(String p) {
+        return p.startsWith("~/") ? System.getProperty("user.home") + p.substring(1) : p;
+    }
+
     /** Builds the run request from launch arguments: a scenario, a file to resolve, or explicit fields. */
     static RunRequest toRequest(Map<String, Object> args) throws Exception {
         Path cwd = str(args, "cwd") != null ? Path.of(str(args, "cwd")) : Path.of("").toAbsolutePath();
@@ -211,12 +216,14 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             r = new RunRequest();
             r.stylesheet = cwd.resolve(stylesheet).normalize();
             r.name = r.stylesheet.getFileName().toString();
+            r.catalogs = Scenarios.find(r.stylesheet).catalogFiles();
         } else if (scenario != null || file != null) {
             Path start = file != null ? cwd.resolve(file) : cwd;
             Scenarios sc = Scenarios.find(start);
             if (file != null) r = RunRequest.resolve(cwd.resolve(file), scenario, sc);
             else r = sc.named(scenario).map(RunRequest::of)
                     .orElseThrow(() -> new IllegalArgumentException("no scenario named '" + scenario + "' in " + sc.file));
+            r.catalogs = sc.catalogFiles();
         } else {
             throw new IllegalArgumentException("launch configuration needs \"stylesheet\", \"file\" or \"scenario\"");
         }
@@ -224,6 +231,14 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         if (str(args, "output") != null) r.output = cwd.resolve(str(args, "output")).normalize();
         if (str(args, "initialTemplate") != null) r.initialTemplate = str(args, "initialTemplate");
         if (str(args, "initialMode") != null) r.initialMode = str(args, "initialMode");
+        if (args.get("catalogs") instanceof List<?> cats) {
+            // the launch configuration's catalogs replace the project's
+            List<Path> list = new ArrayList<>();
+            for (Object c : cats) if (c != null && !c.toString().isBlank()) list.add(cwd.resolve(expandHome(c.toString().trim())).normalize());
+            r.catalogs = list;
+        } else if (str(args, "catalogs") != null) {
+            r.catalogs = List.of(cwd.resolve(expandHome(str(args, "catalogs"))).normalize());
+        }
         if (args.get("params") instanceof Map<?, ?> p) {
             for (var e : p.entrySet()) r.params.put(String.valueOf(e.getKey()), String.valueOf(e.getValue()));
         }
@@ -250,7 +265,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
     }
 
     private void runTransformation() {
-        runner = new SaxonRunner();
+        runner = new SaxonRunner(Catalogs.of(request.catalogs));
         SaxonRunner.Hooks hooks = new SaxonRunner.Hooks();
         hooks.onDiag = d -> output(d.warning() ? "console" : "stderr", d.format() + "\n");
         hooks.onMessage = m -> output("console", m + "\n");

@@ -20,6 +20,8 @@ public final class RunRequest {
     /** Named template to start with; "" or "#default" means the default initial template. */
     public String initialTemplate;
     public String initialMode;
+    /** XML catalogs; empty for none. */
+    public List<Path> catalogs = List.of();
 
     public static RunRequest of(Scenarios.Scenario s) {
         RunRequest r = new RunRequest();
@@ -45,6 +47,12 @@ public final class RunRequest {
      * file, else (stylesheet) its initial template, else (XML document) its xml-stylesheet PI.
      */
     public static RunRequest resolve(Path file, String scenarioName, Scenarios scenarios) throws IOException, Unresolvable {
+        RunRequest r = resolveRun(file, scenarioName, scenarios);
+        r.catalogs = scenarios.catalogFiles();
+        return r;
+    }
+
+    private static RunRequest resolveRun(Path file, String scenarioName, Scenarios scenarios) throws IOException, Unresolvable {
         file = file.toAbsolutePath().normalize();
         if (scenarioName != null) {
             return scenarios.named(scenarioName).map(RunRequest::of)

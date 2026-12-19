@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog">
+  <uri name="https://example.invalid/lib/common.xsl" uri="../lib/common.xsl"/>
+  <rewriteURI uriStartString="https://example.invalid/more/" rewritePrefix="../more/"/>
+  <rewriteURI uriStartString="https://example.invalid/data/" rewritePrefix="../data/"/>
+  <system systemId="https://example.invalid/dtd/doc.dtd" uri="../data/doc.dtd"/>
+</catalog>
