@@ -938,7 +938,93 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             }
         } catch (Throwable ignored) {
         }
+        try {
+            out.putAll(constantLocals(f));
+        } catch (Throwable ignored) {
+        }
         return out;
+    }
+
+    private final Map<String, XmlDoc> docCache = new HashMap<>();
+    /** Constant value of a local xsl:variable (by module and element offset); empty when it isn't a constant. */
+    private final Map<String, Optional<GroundedValue>> constantCache = new HashMap<>();
+
+    /**
+     * Local variables in scope at the frame's instruction whose nearest declaration has a constant {@code select}.
+     * Saxon replaces references to these with the constant and gives them no stack slot, whatever the optimization
+     * level, so they are read from the stylesheet source instead.
+     */
+    private Map<StructuredQName, Sequence> constantLocals(Frame f) {
+        Map<StructuredQName, Sequence> out = new LinkedHashMap<>();
+        if (f.systemId == null || f.line <= 0) return out;
+        XmlDoc d = docCache.computeIfAbsent(f.systemId, sid -> {
+            try {
+                return XmlDoc.parse(Files.readString(pathOfSystemId(sid)));
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        });
+        if (d == null || d.root == null) return out;
+        XmlDoc.Element at = instructionAt(d, f.line, f.column);
+        if (at == null) return out;
+        // the in-scope declarations, outermost first: preceding siblings of each ancestor-or-self below the declarations
+        List<XmlDoc.Element> chain = new ArrayList<>();
+        for (XmlDoc.Element e = at; e != null && e.parent != null && e.parent != d.root; e = e.parent) chain.add(0, e);
+        Map<StructuredQName, XmlDoc.Element> nearest = new LinkedHashMap<>();
+        for (XmlDoc.Element e : chain) {
+            for (XmlDoc.Element s : e.parent.children) {
+                if (s == e) break;
+                if (!s.isXsl("variable") && !s.isXsl("param")) continue;
+                StructuredQName name = variableName(s);
+                if (name == null) continue;
+                nearest.remove(name);
+                nearest.put(name, s);
+            }
+        }
+        for (var e : nearest.entrySet()) {
+            XmlDoc.Element v = e.getValue();
+            if (!v.isXsl("variable")) continue; // parameters always get a slot
+            Optional<GroundedValue> c = constantCache.computeIfAbsent(f.systemId + "#" + v.start, k -> constantValue(v, f.systemId));
+            c.ifPresent(g -> out.put(e.getKey(), g));
+        }
+        return out;
+    }
+
+    /** The innermost element at a Saxon location (the line and column just after the instruction's start tag). */
+    private static XmlDoc.Element instructionAt(XmlDoc d, int line, int column) {
+        if (column > 0) return d.elementAt(Math.max(0, d.offset(line - 1, column - 1) - 1));
+        XmlDoc.Element best = null;
+        for (XmlDoc.Element e : d.all) {
+            int tagEnd = e.startTagEnd >= 0 ? e.startTagEnd - 1 : e.nameEnd;
+            if (d.line(tagEnd) == line - 1 && (best == null || e.start > best.start)) best = e;
+        }
+        return best;
+    }
+
+    private static StructuredQName variableName(XmlDoc.Element v) {
+        String n = v.attrValue("name");
+        if (n == null || n.isBlank()) return null;
+        n = n.trim();
+        int colon = n.indexOf(':');
+        if (colon < 0) return new StructuredQName("", NamespaceUri.NULL, n);
+        String uri = v.resolvePrefix(n.substring(0, colon));
+        if (uri == null) return null;
+        return new StructuredQName(n.substring(0, colon), NamespaceUri.of(uri), n.substring(colon + 1));
+    }
+
+    /** The variable's value if its select expression compiles to a constant, as Saxon would inline it. */
+    private Optional<GroundedValue> constantValue(XmlDoc.Element v, String systemId) {
+        String select = v.attrValue("select");
+        if (select == null || select.isBlank()) return Optional.empty();
+        try {
+            XPathCompiler xpc = runner.processor.newXPathCompiler();
+            xpc.setLanguageVersion("3.1");
+            declareNamespaces(xpc, systemId);
+            var exp = xpc.compile(select).getUnderlyingExpression().getInternalExpression();
+            if (exp instanceof net.sf.saxon.expr.Literal lit) return Optional.of(lit.getGroundedValue());
+        } catch (SaxonApiException | RuntimeException ignored) {
+        }
+        return Optional.empty();
     }
 
     private List<Variable> globalVariables() {

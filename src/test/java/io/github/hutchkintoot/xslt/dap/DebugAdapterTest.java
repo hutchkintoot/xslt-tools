@@ -303,10 +303,65 @@ class DebugAdapterTest {
         StackFrame top = stack()[0];
         assertEquals(line, top.getLine());
         assertEquals("\"ABC\"", evaluate(top.getId(), "ex:shout('abc')"));
+        assertEquals("\"HELLO\"", evaluate(top.getId(), "ex:shout($word)"));
 
         server.continue_(new ContinueArguments()).get();
         awaitEvent("terminated");
         assertTrue(console.toString().contains("<out>HELLO</out>"), console.toString());
+    }
+
+    @Test
+    void localVariablesWithAConstantValueAreShown(@TempDir Path dir) throws Exception {
+        Path xsl = dir.resolve("vars.xsl");
+        Files.writeString(xsl, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                  <xsl:template name="xsl:initial-template">
+                    <xsl:variable name="word" select="'hello'"/>
+                    <xsl:variable name="n" select="string-length($word)"/>
+                    <out>
+                      <xsl:value-of select="upper-case($word)"/>
+                      <xsl:for-each select="1 to 2">
+                        <xsl:variable name="word" select="'inner'"/>
+                        <xsl:value-of select="$word, $n"/>
+                      </xsl:for-each>
+                      <xsl:value-of select="$n"/>
+                    </out>
+                  </xsl:template>
+                </xsl:stylesheet>
+                """);
+        int first = lineOf(xsl, "upper-case($word)");
+        int inner = lineOf(xsl, "select=\"$word, $n\"");
+        int after = lineOf(xsl, "select=\"$n\"");
+        launch(new HashMap<>(Map.of("file", xsl.toString())));
+        breakpoints(xsl, first, inner, after);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        StackFrame top = stack()[0];
+        assertEquals(first, top.getLine());
+        Map<String, String> locals = variables(top.getId(), "Locals");
+        assertEquals("\"hello\"", locals.get("$word"), locals.toString());
+        assertEquals("5", locals.get("$n"), locals.toString());
+        assertEquals("\"hello\"", evaluate(top.getId(), "$word"));
+        assertEquals("\"HELLO!\"", evaluate(top.getId(), "upper-case($word) || '!'"));
+
+        server.continue_(new ContinueArguments()).get();
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        top = stack()[0];
+        assertEquals(inner, top.getLine());
+        assertEquals("\"inner\"", evaluate(top.getId(), "$word"), "the inner declaration shadows the outer one");
+
+        breakpoints(xsl, after);
+        server.continue_(new ContinueArguments()).get();
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        top = stack()[0];
+        assertEquals(after, top.getLine());
+        assertEquals("\"hello\"", evaluate(top.getId(), "$word"), "back out of the for-each");
+
+        breakpoints(xsl);
+        server.continue_(new ContinueArguments()).get();
+        awaitEvent("terminated");
     }
 
     @Test
