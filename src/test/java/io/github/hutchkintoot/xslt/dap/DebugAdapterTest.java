@@ -404,6 +404,81 @@ class DebugAdapterTest {
         awaitEvent("terminated");
     }
 
+    /** A node of a tree the stylesheet built has no place in a file, so it gets no context frame; one loaded with doc() does. */
+    @Test
+    void contextFrameOnlyForNodesParsedFromAFile(@TempDir Path dir) throws Exception {
+        Path xml = dir.resolve("doc.xml");
+        Files.writeString(xml, """
+                <doc>
+                  <para>one</para>
+                </doc>
+                """);
+        Path other = dir.resolve("other.xml");
+        Files.writeString(other, """
+                <other>
+                  <item>two</item>
+                </other>
+                """);
+        Path xsl = dir.resolve("copy.xsl");
+        Files.writeString(xsl, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                  <xsl:template match="/">
+                    <xsl:variable name="copy">
+                      <xsl:document>
+                        <xsl:apply-templates mode="copy"/>
+                      </xsl:document>
+                    </xsl:variable>
+                    <xsl:apply-templates select="$copy/doc/para"/>
+                    <xsl:apply-templates select="doc('other.xml')/other/item"/>
+                  </xsl:template>
+                  <xsl:template match="node()" mode="copy">
+                    <xsl:copy>
+                      <xsl:apply-templates mode="copy"/>
+                    </xsl:copy>
+                  </xsl:template>
+                  <xsl:template match="para">
+                    <p><xsl:value-of select="."/></p>
+                  </xsl:template>
+                  <xsl:template match="item">
+                    <li><xsl:value-of select="."/></li>
+                  </xsl:template>
+                </xsl:stylesheet>
+                """);
+        int bpLine = lineOf(xsl, "<p><xsl:value-of");
+        int itemLine = lineOf(xsl, "<li><xsl:value-of");
+        launch(new HashMap<>(Map.of("stylesheet", xsl.toString(), "source", xml.toString(), "cwd", dir.toString())));
+        breakpoints(xsl, bpLine, itemLine);
+        // the copy of <para> has the copy instruction's line: it must not trigger a breakpoint there in the source
+        breakpoints(xml, lineOf(xsl, "<xsl:copy>"));
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        StackFrame[] frames = stack();
+        assertEquals(bpLine, frames[0].getLine());
+        for (StackFrame f : frames) {
+            assertFalse(f.getName().startsWith("context:"), "context frame " + f.getName() + " at " + f.getSource().getPath() + ":" + f.getLine());
+        }
+        Map<String, String> ctx = variables(frames[0].getId(), "Context");
+        assertEquals("<para>", ctx.get("."), "no line of an instruction: " + ctx);
+        assertFalse(ctx.containsKey("source"), ctx.toString());
+
+        server.continue_(new ContinueArguments()).get();
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        frames = stack();
+        assertEquals(itemLine, frames[0].getLine());
+        assertTrue(frames[1].getName().startsWith("context: <item"), frames[1].getName());
+        assertEquals(other.toRealPath(), Path.of(frames[1].getSource().getPath()).toRealPath());
+        assertEquals(lineOf(other, "<item>"), frames[1].getLine());
+        ctx = variables(frames[0].getId(), "Context");
+        assertEquals("<item>  @" + lineOf(other, "<item>"), ctx.get("."), ctx.toString());
+        assertEquals("other.xml:" + lineOf(other, "<item>"), ctx.get("source"), ctx.toString());
+
+        breakpoints(xsl);
+        server.continue_(new ContinueArguments()).get();
+        awaitEvent("terminated");
+    }
+
     @Test
     void stopOnEntryWithInitialTemplateAndConditionalBreakpoint() throws Exception {
         Path xsl = EXAMPLES.resolve("xsl/v3-main.xsl");

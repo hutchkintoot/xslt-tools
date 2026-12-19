@@ -25,9 +25,12 @@ final class Values {
 
     private Values() {}
 
-    /** Registers expandable children and returns their reference id (0 if none). */
     interface Registry {
+        /** Registers expandable children and returns their reference id (0 if none). */
         int register(java.util.function.Supplier<List<Variable>> children);
+
+        /** Whether the node's line number is a line of the file its system id names (see {@link #node}). */
+        boolean inFile(NodeInfo n);
     }
 
     static GroundedValue ground(Sequence s) {
@@ -49,11 +52,11 @@ final class Values {
         int n = g.getLength();
         if (n == 1) {
             Item it = g.head();
-            v.setValue(item(it));
+            v.setValue(item(it, reg));
             v.setType(type(it));
             v.setVariablesReference(childrenRef(it, reg));
         } else {
-            v.setValue(n == 0 ? "()" : "(" + n + " items) " + preview(g));
+            v.setValue(n == 0 ? "()" : "(" + n + " items) " + preview(g, reg));
             v.setType(n == 0 ? "empty-sequence()" : "sequence");
             if (n > 0) v.setVariablesReference(reg.register(() -> sequenceChildren(g, reg)));
         }
@@ -75,11 +78,11 @@ final class Values {
         return v;
     }
 
-    private static String preview(GroundedValue g) {
+    private static String preview(GroundedValue g, Registry reg) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < Math.min(3, g.getLength()); i++) {
             if (i > 0) sb.append(", ");
-            sb.append(item(g.itemAt(i)));
+            sb.append(item(g.itemAt(i), reg));
         }
         if (g.getLength() > 3) sb.append(", …");
         return shorten(sb.toString(), 200);
@@ -105,8 +108,8 @@ final class Values {
         return "item()";
     }
 
-    static String item(Item it) {
-        if (it instanceof NodeInfo n) return node(n);
+    static String item(Item it, Registry reg) {
+        if (it instanceof NodeInfo n) return node(n, reg.inFile(n));
         if (it instanceof AtomicValue a) {
             String s = a.getStringValue();
             return a instanceof net.sf.saxon.value.StringValue ? "\"" + shorten(s, 300) + "\"" : shorten(s, 300);
@@ -119,7 +122,11 @@ final class Values {
         return shorten(String.valueOf(it), 300);
     }
 
-    static String node(NodeInfo n) {
+    /**
+     * A one-line summary of the node. {@code inFile}: whether its line number is a line of a file, so worth showing;
+     * the nodes of a tree the stylesheet built carry the lines of the instructions that wrote them.
+     */
+    static String node(NodeInfo n, boolean inFile) {
         return switch (n.getNodeKind()) {
             case Type.DOCUMENT -> "document(" + (n.getSystemId() == null ? "" : fileName(n.getSystemId())) + ")";
             case Type.ELEMENT -> {
@@ -133,7 +140,7 @@ final class Values {
                     sb.append(' ').append(a.getDisplayName()).append("=\"").append(shorten(a.getStringValue(), 40)).append('"');
                 }
                 sb.append(n.hasChildNodes() ? ">" : "/>");
-                if (n.getLineNumber() > 0) sb.append("  @").append(n.getLineNumber());
+                if (inFile && n.getLineNumber() > 0) sb.append("  @").append(n.getLineNumber());
                 yield sb.toString();
             }
             case Type.ATTRIBUTE -> "@" + n.getDisplayName() + "=\"" + shorten(n.getStringValue(), 200) + "\"";
@@ -166,7 +173,7 @@ final class Values {
             return reg.register(() -> {
                 List<Variable> out = new ArrayList<>();
                 for (KeyValuePair kv : m.keyValuePairs()) {
-                    out.add(variable(item(kv.key), kv.value, reg));
+                    out.add(variable(item(kv.key, reg), kv.value, reg));
                     if (out.size() >= MAX_CHILDREN) break;
                 }
                 return out;

@@ -17,6 +17,7 @@ import net.sf.saxon.om.NamespaceUri;
 import net.sf.saxon.om.NodeInfo;
 import net.sf.saxon.om.Sequence;
 import net.sf.saxon.om.StructuredQName;
+import net.sf.saxon.om.TreeInfo;
 import net.sf.saxon.s9api.*;
 import net.sf.saxon.s9api.Location;
 import net.sf.saxon.sxpath.IndependentContext;
@@ -126,6 +127,20 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
     /** Frame ids of the last stackTrace: id -> frame (null for the synthetic context-node frame). */
     private final Map<Integer, Frame> frameIds = new HashMap<>();
     private final Map<Integer, Item> contextFrameItems = new HashMap<>();
+    /** The source document's tree; with the controller's document pool, the trees that were parsed from a file. */
+    private volatile TreeInfo sourceTree;
+    private volatile Controller controller;
+    private final Values.Registry reg = new Values.Registry() {
+        @Override
+        public int register(Supplier<List<Variable>> children) {
+            return XsltDebugAdapter.this.register(children);
+        }
+
+        @Override
+        public boolean inFile(NodeInfo n) {
+            return XsltDebugAdapter.this.inFile(n);
+        }
+    };
 
     // ------------------------------------------------------------------ setup
 
@@ -299,6 +314,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         hooks.onDiag = d -> output(d.warning() ? "console" : "stderr", d.format() + "\n");
         hooks.onMessage = m -> output("console", m + "\n");
         hooks.traceListener = new Listener();
+        hooks.onSource = n -> sourceTree = n.getUnderlyingNode().getTreeInfo();
         int exit = 0;
         output("console", "» " + describe(request) + "\n");
         try {
@@ -440,7 +456,25 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
 
     // ------------------------------------------------------------------ trace listener
 
+    /**
+     * Whether the node's line number is a place in the file its system id names: true for the source document and
+     * the documents loaded with doc() or document(). A tree the stylesheet built (a temporary tree, a copy) has the
+     * lines of the instructions that wrote its nodes, and no file of its own.
+     */
+    private boolean inFile(NodeInfo n) {
+        if (n.getLineNumber() <= 0 || n.getSystemId() == null) return false;
+        TreeInfo t = n.getTreeInfo();
+        if (t == sourceTree) return true;
+        Controller c = controller;
+        return c != null && c.getDocumentPool().contains(t);
+    }
+
     private final class Listener implements TraceListener {
+
+        @Override
+        public void open(Controller c) {
+            controller = c;
+        }
 
         @Override
         public void enter(Traceable t, Map<String, Object> props, XPathContext ctx) {
@@ -498,14 +532,14 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             if (java.lang.Thread.currentThread() != worker) return;
             synchronized (lock) {
                 currentItem = item;
-                if (item instanceof NodeInfo n && n.getLineNumber() > 0) {
+                if (item instanceof NodeInfo n && inFile(n)) {
                     Path p = pathOfSystemId(n.getSystemId());
                     List<Bp> bps = p == null ? null : breakpoints.get(p);
                     if (bps != null) {
                         for (Bp bp : bps) {
                             if (bp.line == n.getLineNumber()) {
                                 pendingSourceBreak = true;
-                                pendingSourceDescription = "source node " + Values.node(n);
+                                pendingSourceDescription = "source node " + Values.node(n, true);
                             }
                         }
                     }
@@ -773,8 +807,8 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
                 frameIds.put(id++, f);
                 if (i == frames.size() - 1 && showContextFrame) {
                     Item ci = contextItem(f);
-                    if (ci instanceof NodeInfo n && n.getLineNumber() > 0 && n.getSystemId() != null) {
-                        StackFrame cf = frame(id, "context: " + Values.node(n), n.getSystemId(), n.getLineNumber(), Math.max(1, n.getColumnNumber()));
+                    if (ci instanceof NodeInfo n && inFile(n)) {
+                        StackFrame cf = frame(id, "context: " + Values.node(n, true), n.getSystemId(), n.getLineNumber(), Math.max(1, n.getColumnNumber()));
                         cf.setPresentationHint(StackFramePresentationHint.LABEL);
                         out.add(cf);
                         frameIds.put(id, f);
@@ -857,7 +891,6 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
 
     private List<Variable> contextVariables(Frame f, Item ctxItem) {
         List<Variable> out = new ArrayList<>();
-        Values.Registry reg = this::register;
         out.add(Values.variable(".", ctxItem, reg));
         XPathContext ctx = f.ctx;
         if (ctx != null) {
@@ -907,7 +940,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             } catch (Throwable ignored) {
             }
         }
-        if (ctxItem instanceof NodeInfo n && n.getSystemId() != null) {
+        if (ctxItem instanceof NodeInfo n && inFile(n)) {
             out.add(Values.text("source", Values.fileName(n.getSystemId()) + (n.getLineNumber() > 0 ? ":" + n.getLineNumber() : "")));
         }
         return out;
@@ -915,7 +948,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
 
     private List<Variable> localVariables(Frame f) {
         List<Variable> out = new ArrayList<>();
-        for (var e : locals(f).entrySet()) out.add(Values.variable("$" + e.getKey().getDisplayName(), e.getValue(), this::register));
+        for (var e : locals(f).entrySet()) out.add(Values.variable("$" + e.getKey().getDisplayName(), e.getValue(), reg));
         return out;
     }
 
@@ -1030,7 +1063,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
     private List<Variable> globalVariables() {
         List<Variable> out = new ArrayList<>();
         for (var e : globals().entrySet()) {
-            out.add(Values.variable("$" + e.getKey().getDisplayName(), e.getValue(), this::register));
+            out.add(Values.variable("$" + e.getKey().getDisplayName(), e.getValue(), reg));
         }
         if (out.isEmpty()) out.add(Values.text("(none)", ""));
         return out;
@@ -1087,7 +1120,7 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             if (expr.matches("[\\p{L}_][\\w.\\-]*(:[\\p{L}_][\\w.\\-]*)?") && "hover".equals(args.getContext())) expr = "$" + expr;
             try {
                 XdmValue v = evaluateIn(expr, f);
-                Variable var = Values.variable(expr, v.getUnderlyingValue(), this::register);
+                Variable var = Values.variable(expr, v.getUnderlyingValue(), reg);
                 r.setResult(var.getValue());
                 r.setType(var.getType());
                 r.setVariablesReference(var.getVariablesReference());
