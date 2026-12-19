@@ -13,11 +13,14 @@ import net.sf.saxon.lib.TraceListener;
 import net.sf.saxon.om.FocusIterator;
 import net.sf.saxon.om.GroundedValue;
 import net.sf.saxon.om.Item;
+import net.sf.saxon.om.NamespaceUri;
 import net.sf.saxon.om.NodeInfo;
 import net.sf.saxon.om.Sequence;
 import net.sf.saxon.om.StructuredQName;
 import net.sf.saxon.s9api.*;
 import net.sf.saxon.s9api.Location;
+import net.sf.saxon.sxpath.IndependentContext;
+import net.sf.saxon.trans.SymbolicName;
 import net.sf.saxon.trace.Traceable;
 import net.sf.saxon.trace.TraceableComponent;
 import org.eclipse.lsp4j.debug.*;
@@ -971,11 +974,16 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         return CompletableFuture.completedFuture(r);
     }
 
-    /** Evaluates XPath with the frame's context item, local and global variables, and the stylesheet's namespaces. */
+    /**
+     * Evaluates XPath with the frame's context item, local and global variables, the stylesheet's namespaces,
+     * and XSLT's own functions ({@link XsltFunctions}).
+     */
     private XdmValue evaluateIn(String expr, Frame f) throws SaxonApiException {
         XPathCompiler xpc = runner.processor.newXPathCompiler();
         xpc.setLanguageVersion("3.1");
-        if (f != null && f.systemId != null) declareNamespaces(xpc, f.systemId);
+        Map<String, String> ns = f != null && f.systemId != null ? declareNamespaces(xpc, f.systemId) : Map.of();
+        Item ci = f == null ? currentItem : contextItem(f);
+        addXsltFunctions(xpc, f, ci, ns);
         Map<StructuredQName, Sequence> vars = new LinkedHashMap<>(globals());
         if (f != null) vars.putAll(locals(f));
         Map<QName, XdmValue> bound = new LinkedHashMap<>();
@@ -988,9 +996,13 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             xpc.declareVariable(q);
             bound.put(q, XdmValue.wrap(g));
         }
-        XPathSelector sel = xpc.compile(expr).load();
+        XPathSelector sel;
+        try {
+            sel = xpc.compile(expr).load();
+        } catch (SaxonApiException e) {
+            throw explainUnknownFunction(e, ns);
+        }
         for (var e : bound.entrySet()) sel.setVariable(e.getKey(), e.getValue());
-        Item ci = f == null ? currentItem : contextItem(f);
         if (ci != null) {
             XdmValue w = XdmValue.wrap(ci);
             if (w instanceof XdmItem xi) sel.setContextItem(xi);
@@ -998,9 +1010,43 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         return sel.evaluate();
     }
 
+    /** Gives the compiler XSLT's own functions, bound to the frame ({@link XsltFunctions}). */
+    private void addXsltFunctions(XPathCompiler xpc, Frame f, Item ci, Map<String, String> ns) {
+        if (!(xpc.getUnderlyingStaticContext() instanceof IndependentContext sc)) return;
+        sc.setFunctionLibrary(XsltFunctions.library(f == null ? null : f.ctx, ci, f == null ? null : f.systemId, ns,
+                sc.getFunctionLibrary(), runner.processor.getUnderlyingConfiguration()));
+    }
+
+    private static final java.util.regex.Pattern UNKNOWN_FUNCTION =
+            java.util.regex.Pattern.compile("Cannot find a (\\d+)-argument function named Q\\{([^}]*)\\}([^\\s(]+)\\(\\)");
+
+    /** Says so when an unknown function is one of the stylesheet's own, which the debugger cannot call. */
+    private SaxonApiException explainUnknownFunction(SaxonApiException e, Map<String, String> ns) {
+        java.util.regex.Matcher m = e.getMessage() == null ? null : UNKNOWN_FUNCTION.matcher(e.getMessage());
+        if (m == null || !m.find()) return e;
+        int arity = Integer.parseInt(m.group(1));
+        StructuredQName name = new StructuredQName("", NamespaceUri.of(m.group(2)), m.group(3));
+        if (!isStylesheetFunction(name, arity)) return e;
+        String prefix = null;
+        for (var n : ns.entrySet()) if (n.getValue().equals(m.group(2)) && !n.getKey().isEmpty()) prefix = n.getKey();
+        String shown = (prefix != null ? prefix + ":" : "Q{" + m.group(2) + "}") + m.group(3) + "#" + arity;
+        return new SaxonApiException(shown + " is a stylesheet function: calling the stylesheet's own functions is not available in the debugger");
+    }
+
+    private boolean isStylesheetFunction(StructuredQName name, int arity) {
+        Frame any = frames.isEmpty() ? null : frames.get(frames.size() - 1);
+        if (any == null || any.ctx == null) return false;
+        try {
+            return any.ctx.getController().getExecutable().getFunctionLibrary().isAvailable(new SymbolicName.F(name, arity), 31);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     private final Map<String, Map<String, String>> nsCache = new HashMap<>();
 
-    private void declareNamespaces(XPathCompiler xpc, String systemId) {
+    /** Declares the stylesheet module's namespaces on the compiler, and returns them (prefix to URI). */
+    private Map<String, String> declareNamespaces(XPathCompiler xpc, String systemId) {
         Map<String, String> ns = nsCache.computeIfAbsent(systemId, sid -> {
             Map<String, String> m = new LinkedHashMap<>();
             try {
@@ -1020,5 +1066,6 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         }
         String xdn = ns.get("#xpath-default-namespace");
         if (xdn != null) xpc.declareNamespace("", xdn);
+        return ns;
     }
 }

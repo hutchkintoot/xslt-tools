@@ -191,6 +191,73 @@ class DebugAdapterTest {
     }
 
     @Test
+    void evaluateXsltFunctionsInsideForEachGroup() throws Exception {
+        Path xsl = EXAMPLES.resolve("xsl/v2-group.xsl");
+        int bpLine = lineOf(xsl, "<author name=");
+        launch(new HashMap<>(Map.of("scenario", "authors (2.0)")));
+        SetBreakpointsArguments a = new SetBreakpointsArguments();
+        Source s = new Source();
+        s.setPath(xsl.toString());
+        a.setSource(s);
+        SourceBreakpoint b = new SourceBreakpoint();
+        b.setLine(bpLine);
+        b.setCondition("count(current-group()) > 1");
+        a.setBreakpoints(new SourceBreakpoint[]{b});
+        server.setBreakpoints(a).get();
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        int id = stack()[0].getId();
+        // the condition holds only for Tolkien, the one author with more than one book
+        assertEquals("\"J. R. R. Tolkien\"", evaluate(id, "current-grouping-key()"));
+        assertEquals("2", evaluate(id, "count(current-group())"));
+        assertEquals("\"The Hobbit\"", evaluate(id, "string(current-group()[1]/title)"));
+        assertEquals("true", evaluate(id, "current() is ."));
+        assertEquals("true", evaluate(id, "function-available('current-group')"));
+        assertFalse(evaluate(id, "system-property('xsl:version')").isBlank());
+        assertEquals("\"library\"", evaluate(id, "name(document('../data/books.xml')/*)"));
+        String err = evaluate(id, "f:money(1)");
+        assertTrue(err.contains("f:money#1 is a stylesheet function"), err);
+
+        server.disconnect(new DisconnectArguments());
+        awaitEvent("terminated");
+    }
+
+    @Test
+    void evaluateKeyAndRegexGroup() throws Exception {
+        Path xsl = EXAMPLES.resolve("xsl/v3-keys.xsl");
+        int bookLine = lineOf(xsl, "<xsl:analyze-string");
+        int matchLine = lineOf(xsl, "<xsl:value-of select=\"regex-group(2)\"/>");
+        launch(new HashMap<>(Map.of("stylesheet", "xsl/v3-keys.xsl", "source", "data/books.xml")));
+        breakpoints(xsl, bookLine, matchLine);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        // in xsl:for-each, the context item is a book
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        int id = stack()[0].getId();
+        assertEquals(bookLine, stack()[0].getLine());
+        assertEquals("\"b1 b3\"", evaluate(id, "string-join(key('by-genre', 'fantasy')/@id, ' ')"));
+        assertEquals("\"b1\"", evaluate(id, "string-join(key('by-genre', ('fantasy', 'nope'), current())/@id, ' ')"));
+        String noKey = evaluate(id, "key('nope', 'x')");
+        assertTrue(noKey.contains("No key named nope"), noKey);
+
+        // in xsl:matching-substring, the context item is the matched string
+        server.continue_(new ContinueArguments()).get();
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        id = stack()[0].getId();
+        assertEquals(matchLine, stack()[0].getLine());
+        assertEquals("\"The\"", evaluate(id, "regex-group(1)"));
+        assertEquals("\"Hobbit\"", evaluate(id, "regex-group(2)"));
+        assertEquals("\"\"", evaluate(id, "regex-group(7)"));
+        assertTrue(evaluate(id, "key('by-genre', 'fantasy')").startsWith("error:"), "the context item is not a node");
+        assertTrue(evaluate(id, "current-grouping-key()").startsWith("error:"), "no group here");
+        assertEquals("()", evaluate(id, "current-group()"));
+
+        server.disconnect(new DisconnectArguments());
+        awaitEvent("terminated");
+    }
+
+    @Test
     void breakpointInSourceDocumentAndStepIntoTemplate() throws Exception {
         Path xml = EXAMPLES.resolve("data/books.xml");
         int bookLine = lineOf(xml, "id=\"b4\"");
