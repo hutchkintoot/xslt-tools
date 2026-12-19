@@ -35,7 +35,7 @@ As a library from Maven Central:
 <dependency>
   <groupId>io.github.hutchkintoot</groupId>
   <artifactId>xslt-tools</artifactId>
-  <version>0.2.0</version>
+  <version>0.2.1</version>
 </dependency>
 ```
 
