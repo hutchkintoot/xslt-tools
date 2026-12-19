@@ -395,7 +395,12 @@ public final class XmlDoc {
 
     private int tagExtentGuess(Element e) {
         int stop = e.nameEnd;
-        for (Attr a : e.attrs) stop = Math.max(stop, Math.max(a.nameEnd, a.valueEnd));
+        for (Attr a : e.attrs) {
+            // valueEnd is at the closing quote: the tag goes on past it
+            int end = a.valueEnd;
+            if (a.valueStart >= 0 && end < text.length() && (text.charAt(end) == '"' || text.charAt(end) == '\'')) end++;
+            stop = Math.max(stop, Math.max(a.nameEnd, end));
+        }
         // extend through trailing whitespace so a completion after "name " still sees the tag
         while (stop < text.length() && Character.isWhitespace(text.charAt(stop))) stop++;
         return stop;
