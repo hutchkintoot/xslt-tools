@@ -78,23 +78,33 @@ public final class Workspace {
     private volatile List<URI> scanned;
     private volatile long scannedAt;
     private static final long RESCAN_MS = 10_000;
-    private final Catalogs.Lookup catalogs;
+    private final ProjectLookup project;
 
     public Workspace() {
-        this(new Catalogs.Lookup());
+        this(new ProjectLookup());
     }
 
-    public Workspace(Catalogs.Lookup catalogs) {
-        this.catalogs = catalogs;
+    public Workspace(ProjectLookup project) {
+        this.project = project;
     }
 
     /** The XML catalogs of the project a module belongs to. */
     public Catalogs catalogsFor(URI uri) {
         if (!"file".equals(uri.getScheme())) return Catalogs.NONE;
         try {
-            return catalogs.forFile(Path.of(uri));
+            return project.catalogs(Path.of(uri));
         } catch (RuntimeException e) {
             return Catalogs.NONE;
+        }
+    }
+
+    /** The Java extensions of the project a module belongs to. */
+    public Extensions extensionsFor(URI uri) {
+        if (!"file".equals(uri.getScheme())) return Extensions.NONE;
+        try {
+            return project.extensions(Path.of(uri));
+        } catch (RuntimeException e) {
+            return Extensions.NONE;
         }
     }
 
@@ -113,6 +123,11 @@ public final class Workspace {
         uri = norm(uri);
         open.remove(uri);
         openModules.remove(uri);
+    }
+
+    /** The documents open in the editor. */
+    public List<URI> openUris() {
+        return List.copyOf(open.keySet());
     }
 
     public String openText(URI uri) {

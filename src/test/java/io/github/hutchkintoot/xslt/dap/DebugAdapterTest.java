@@ -10,6 +10,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+import io.github.hutchkintoot.xslt.core.ExtensionProject;
 
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
@@ -286,6 +288,46 @@ class DebugAdapterTest {
         server.configurationDone(new ConfigurationDoneArguments()).get();
         awaitEvent("terminated");
         assertTrue(console.toString().contains("example.invalid"), console.toString());
+    }
+
+    @Test
+    void extensionFunctionsInARunAndInEvaluate(@TempDir Path dir) throws Exception {
+        Path project = ExtensionProject.copy(dir);
+        Path main = project.resolve("xsl/main.xsl");
+        int line = lineOf(main, "ex:shout($word)");
+        launch(new HashMap<>(Map.of("scenario", "shout", "cwd", project.toString())));
+        breakpoints(main, line);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        StackFrame top = stack()[0];
+        assertEquals(line, top.getLine());
+        assertEquals("\"ABC\"", evaluate(top.getId(), "ex:shout('abc')"));
+
+        server.continue_(new ContinueArguments()).get();
+        awaitEvent("terminated");
+        assertTrue(console.toString().contains("<out>HELLO</out>"), console.toString());
+    }
+
+    @Test
+    void launchInitializerThatIsMissingIsALaunchError(@TempDir Path dir) throws Exception {
+        Path project = ExtensionProject.copy(dir);
+        Map<String, Object> args = new HashMap<>(Map.of("scenario", "shout", "cwd", project.toString()));
+        args.put("initializer", "ex.Missing");
+        java.util.concurrent.ExecutionException e = assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> server.launch(args).get(10, TimeUnit.SECONDS));
+        assertTrue(e.getCause().getMessage().contains("initializer class ex.Missing not found"), e.getCause().getMessage());
+    }
+
+    @Test
+    void launchInitializerThatFailsIsReported(@TempDir Path dir) throws Exception {
+        Path project = ExtensionProject.copy(dir);
+        Map<String, Object> args = new HashMap<>(Map.of("scenario", "shout", "cwd", project.toString()));
+        args.put("initializer", List.of("ex.Failing"));
+        launch(args);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+        awaitEvent("terminated");
+        assertTrue(console.toString().contains("initializer ex.Failing failed"), console.toString());
     }
 
     @Test

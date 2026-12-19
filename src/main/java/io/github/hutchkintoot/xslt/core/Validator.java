@@ -10,6 +10,8 @@ import javax.xml.transform.stream.StreamSource;
 import java.io.StringReader;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,10 +30,31 @@ public final class Validator {
     public record Problem(URI uri, int start, int end, Severity severity, String code, String message) {}
 
     private final Workspace ws;
+    private volatile boolean loadExtensions;
 
     public Validator(Workspace ws) {
         this.ws = ws;
     }
+
+    /**
+     * Whether to run the projects' Saxon initializers when compiling (off by default: it runs the
+     * project's own Java code). When off, calls to the functions they would register are not reported.
+     */
+    public void setLoadExtensions(boolean load) {
+        loadExtensions = load;
+    }
+
+    static final String UNCHECKED_CODE = "extensions-not-loaded";
+
+    static final String UNCHECKED_EXTENSIONS = "Not checked: calls to the project's extension functions are checked only "
+            + "when the language server setting loadExtensions is true";
+
+    private static final Set<String> BUILT_IN_NS = Set.of(
+            "http://www.w3.org/2005/xpath-functions", "http://www.w3.org/2001/XMLSchema",
+            "http://www.w3.org/2005/xpath-functions/math", "http://www.w3.org/2005/xpath-functions/map",
+            "http://www.w3.org/2005/xpath-functions/array", "http://saxon.sf.net/", XmlDoc.XSL_NS);
+
+    private static final Pattern UNKNOWN_FUNCTION = Pattern.compile("Cannot find a \\d+-argument function named Q\\{([^}]*)\\}");
 
     /**
      * Validates the stylesheet trees containing uri. Returns problems for every module of those
@@ -63,6 +86,22 @@ public final class Validator {
         proc.setConfigurationProperty(Feature.LINE_NUMBERING, true);
         Catalogs catalogs = ws.catalogsFor(root);
         catalogs.applyTo(proc);
+        List<SaxonRunner.Diag> diags = new ArrayList<>();
+        Extensions ext = ws.extensionsFor(root);
+        boolean unchecked = false, note = false;
+        if (!ext.isEmpty()) {
+            if (loadExtensions) {
+                try {
+                    ext.applyTo(proc);
+                } catch (Extensions.ExtensionsException e) {
+                    // that error says it all: no "unknown function" errors as well
+                    diags.add(new SaxonRunner.Diag(root.toString(), 1, 0, null, e.getMessage(), false));
+                    unchecked = true;
+                }
+            } else {
+                unchecked = note = true;
+            }
+        }
         XsltCompiler c = proc.newXsltCompiler();
         c.setURIResolver((href, base) -> {
             try {
@@ -80,7 +119,6 @@ public final class Validator {
             }
             return null; // default resolution
         });
-        List<SaxonRunner.Diag> diags = new ArrayList<>();
         c.setErrorReporter(e -> diags.add(SaxonRunner.Diag.of(e)));
         try {
             Source src = new StreamSource(new StringReader(rootModule.text));
@@ -91,7 +129,7 @@ public final class Validator {
         } catch (RuntimeException e) {
             diags.add(new SaxonRunner.Diag(root.toString(), 1, 0, null, "internal error: " + e, false));
         }
-        for (SaxonRunner.Diag d : diags) {
+        for (SaxonRunner.Diag d : unchecked ? withoutExtensionCalls(root, diags, note) : diags) {
             URI u;
             try {
                 u = d.systemId() == null ? root : Workspace.norm(new URI(d.systemId()));
@@ -110,9 +148,44 @@ public final class Validator {
     private static final Pattern ATTR_IN_MSG = Pattern.compile("(?:xsl:[\\w-]+|\\w[\\w:-]*)/@([\\w:-]+)");
 
     /** Turns Saxon's line/column into a useful range: the attribute named in the message, or the element name. */
+    /**
+     * Leaves out "unknown function" errors for functions the project's initializers may register (not a
+     * built-in namespace, nor one of the stylesheets' own functions); with {@code note}, one note on the first.
+     */
+    private List<SaxonRunner.Diag> withoutExtensionCalls(URI root, List<SaxonRunner.Diag> diags, boolean note) {
+        Set<String> own = new HashSet<>();
+        for (Workspace.Module m : ws.closure(root)) {
+            if (m.doc.root == null || !m.doc.root.isXsl()) continue;
+            for (XmlDoc.Element f : m.doc.root.xslChildren("function")) {
+                String name = f.attrValue("name");
+                if (name == null) continue;
+                name = name.trim();
+                if (name.startsWith("Q{")) own.add(name.substring(2, Math.max(2, name.indexOf('}'))));
+                else if (name.indexOf(':') > 0) {
+                    String uri = f.resolvePrefix(name.substring(0, name.indexOf(':')));
+                    if (uri != null) own.add(uri);
+                }
+            }
+        }
+        List<SaxonRunner.Diag> out = new ArrayList<>();
+        boolean noted = !note;
+        for (SaxonRunner.Diag d : diags) {
+            Matcher m = d.message() == null || d.warning() ? null : UNKNOWN_FUNCTION.matcher(d.message());
+            if (m != null && m.find() && !BUILT_IN_NS.contains(m.group(1)) && !own.contains(m.group(1))) {
+                if (!noted) {
+                    out.add(new SaxonRunner.Diag(d.systemId(), d.line(), d.column(), UNCHECKED_CODE, UNCHECKED_EXTENSIONS + " (" + d.message().trim() + ")", true));
+                    noted = true;
+                }
+                continue;
+            }
+            out.add(d);
+        }
+        return out;
+    }
+
     static Problem locate(Workspace.Module m, SaxonRunner.Diag d) {
         XmlDoc doc = m.doc;
-        Severity sev = d.warning() ? Severity.WARNING : Severity.ERROR;
+        Severity sev = UNCHECKED_CODE.equals(d.code()) ? Severity.INFO : d.warning() ? Severity.WARNING : Severity.ERROR;
         String msg = cleanMessage(d.message());
         if (d.line() <= 0) return new Problem(m.uri, 0, 0, sev, d.code(), msg);
         int line0 = d.line() - 1;

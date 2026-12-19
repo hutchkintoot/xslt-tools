@@ -81,6 +81,8 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
         if (params.getInitializationOptions() instanceof com.google.gson.JsonObject o && o.has("validateDelayMs")) {
             validateDelayMs = o.get("validateDelayMs").getAsInt();
         }
+        Boolean load = loadExtensions(params.getInitializationOptions());
+        if (load != null) validator.setLoadExtensions(load);
         ServerCapabilities caps = new ServerCapabilities();
         caps.setTextDocumentSync(TextDocumentSyncKind.Full);
         CompletionOptions co = new CompletionOptions(false, List.of("<", " ", "$", ":", "\"", "'", "(", "{", "/", "#", ","));
@@ -166,6 +168,25 @@ public final class XsltLanguageServer implements LanguageServer, LanguageClientA
 
     @Override
     public void didChangeConfiguration(DidChangeConfigurationParams params) {
+        Boolean load = loadExtensions(params.getSettings());
+        if (load == null) return;
+        validator.setLoadExtensions(load);
+        for (URI u : ws.openUris()) scheduleValidation(u, 0);
+    }
+
+    /**
+     * The {@code loadExtensions} setting ({@code {"loadExtensions": true}}, also accepted under
+     * {@code "xslt"}), or null when the options don't say.
+     */
+    static Boolean loadExtensions(Object options) {
+        if (!(options instanceof com.google.gson.JsonObject o)) return null;
+        if (o.has("xslt") && o.get("xslt").isJsonObject()) {
+            Boolean nested = loadExtensions(o.get("xslt"));
+            if (nested != null) return nested;
+        }
+        com.google.gson.JsonElement e = o.get("loadExtensions");
+        if (e == null || !e.isJsonPrimitive()) return null;
+        return e.getAsJsonPrimitive().isBoolean() ? e.getAsBoolean() : Boolean.parseBoolean(e.getAsString());
     }
 
     @Override

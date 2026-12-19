@@ -15,6 +15,34 @@
       },
       "description": "XML catalogs (OASIS XML Catalogs) for the whole project: running, debugging and the language server resolve xsl:include, xsl:import, documents and DTDs through them. Without this list, XML_CATALOG_FILES is used."
     },
+    "classpath": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "Jars and class folders holding the project's Java extensions, relative to the project. Used for running and debugging, and by the language server when loadExtensions is on."
+    },
+    "initializer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "Saxon initializer class (implementing net.sf.saxon.lib.Initializer), or a list of them, run on each Saxon configuration: the place to register integrated extension functions. Loaded from classpath."
+    },
     "scenarios": {
       "type": "array",
       "items": {

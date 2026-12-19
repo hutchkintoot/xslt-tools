@@ -80,19 +80,19 @@ class CatalogsTest {
         Files.writeString(cat, catalog("lib/a.xsl"));
         Path file = Files.writeString(dir.resolve("main.xsl"), "<x/>");
 
-        Catalogs.Lookup lookup = new Catalogs.Lookup(Map.of());
-        assertSame(Catalogs.NONE, lookup.forFile(file));
+        ProjectLookup lookup = new ProjectLookup(Map.of());
+        assertSame(Catalogs.NONE, lookup.catalogs(file));
 
         Files.writeString(cfg, "{ \"catalogs\": [\"catalog.xml\"], \"scenarios\": [] }");
         Files.setLastModifiedTime(cfg, FileTime.fromMillis(System.currentTimeMillis() + 5_000));
-        Catalogs first = lookup.forFile(file);
+        Catalogs first = lookup.catalogs(file);
         assertEquals(List.of(cat), first.files);
-        assertSame(first, lookup.forFile(file), "unchanged files give the same instance");
+        assertSame(first, lookup.catalogs(file), "unchanged files give the same instance");
         assertEquals(dir.resolve("lib/a.xsl").toUri(), Workspace.norm(first.map("https://example.invalid/x.xsl", file.toUri())));
 
         Files.writeString(cat, catalog("lib/b.xsl"));
         Files.setLastModifiedTime(cat, FileTime.fromMillis(System.currentTimeMillis() + 10_000));
-        Catalogs second = lookup.forFile(file);
+        Catalogs second = lookup.catalogs(file);
         assertNotSame(first, second);
         assertEquals(dir.resolve("lib/b.xsl").toUri(), Workspace.norm(second.map("https://example.invalid/x.xsl", file.toUri())));
     }

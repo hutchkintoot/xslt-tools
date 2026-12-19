@@ -22,6 +22,10 @@ public final class RunRequest {
     public String initialMode;
     /** XML catalogs; empty for none. */
     public List<Path> catalogs = List.of();
+    /** Jars and class folders for the extensions; empty for none. */
+    public List<Path> classpath = List.of();
+    /** Saxon initializer class names; empty for none. */
+    public List<String> initializers = List.of();
 
     public static RunRequest of(Scenarios.Scenario s) {
         RunRequest r = new RunRequest();
@@ -33,6 +37,21 @@ public final class RunRequest {
         r.initialTemplate = s.initialTemplate;
         r.initialMode = s.initialMode;
         return r;
+    }
+
+    /** Takes the project-wide settings (catalogs, extensions) from a scenario file. */
+    public void useProject(Scenarios scenarios) {
+        catalogs = scenarios.catalogFiles();
+        classpath = List.copyOf(scenarios.classpath);
+        initializers = List.copyOf(scenarios.initializers);
+    }
+
+    public Catalogs catalogs() {
+        return Catalogs.of(catalogs);
+    }
+
+    public Extensions extensions() {
+        return Extensions.of(classpath, initializers);
     }
 
     /** Thrown when nothing says how to run a file. */
@@ -48,7 +67,7 @@ public final class RunRequest {
      */
     public static RunRequest resolve(Path file, String scenarioName, Scenarios scenarios) throws IOException, Unresolvable {
         RunRequest r = resolveRun(file, scenarioName, scenarios);
-        r.catalogs = scenarios.catalogFiles();
+        r.useProject(scenarios);
         return r;
     }
 

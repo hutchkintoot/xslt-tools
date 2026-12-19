@@ -2,7 +2,7 @@ package io.github.hutchkintoot.xslt.run;
 
 import net.sf.saxon.s9api.SaxonApiException;
 import net.sf.saxon.s9api.XsltExecutable;
-import io.github.hutchkintoot.xslt.core.Catalogs;
+import io.github.hutchkintoot.xslt.core.Extensions;
 import io.github.hutchkintoot.xslt.core.RunRequest;
 import io.github.hutchkintoot.xslt.core.SaxonRunner;
 import io.github.hutchkintoot.xslt.core.Scenarios;
@@ -67,7 +67,13 @@ public final class RunCommand {
     }
 
     public static int execute(RunRequest req, PrintStream out, PrintStream err) {
-        SaxonRunner runner = new SaxonRunner(Catalogs.of(req.catalogs));
+        SaxonRunner runner;
+        try {
+            runner = SaxonRunner.forRequest(req);
+        } catch (Extensions.ExtensionsException e) {
+            err.println("error: " + e.getMessage());
+            return 2;
+        }
         SaxonRunner.Hooks hooks = new SaxonRunner.Hooks();
         boolean[] reported = {false};
         hooks.onDiag = d -> {

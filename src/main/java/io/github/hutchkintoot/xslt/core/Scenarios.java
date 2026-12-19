@@ -18,7 +18,8 @@ import java.util.Optional;
  * {@code .zed/xslt.json} (searched upwards from the file being run; the first folder holding
  * either wins, and {@code .xslt/scenarios.json} wins within a folder). Relative paths are
  * resolved against the folder holding {@code .xslt} or {@code .zed}. A top-level {@code catalogs}
- * list names the project's XML catalogs.
+ * list names the project's XML catalogs; {@code classpath} and {@code initializer} name its Java
+ * extensions (see {@link Extensions}).
  */
 public final class Scenarios {
 
@@ -48,6 +49,10 @@ public final class Scenarios {
     public final List<Scenario> list = new ArrayList<>();
     /** The project's XML catalogs, from the top-level {@code catalogs} list (empty when there is none). */
     public final List<Path> catalogs = new ArrayList<>();
+    /** Jars and class folders for the project's extensions, from the top-level {@code classpath}. */
+    public final List<Path> classpath = new ArrayList<>();
+    /** Saxon initializer class names, from the top-level {@code initializer} (a name or a list). */
+    public final List<String> initializers = new ArrayList<>();
 
     private Scenarios(Path root, Path file) {
         this.root = root;
@@ -82,15 +87,12 @@ public final class Scenarios {
             throw new IOException(cfg + ": invalid JSON: " + e.getMessage(), e);
         }
         if (!json.isJsonObject()) return s;
-        JsonElement cats = json.getAsJsonObject().get("catalogs");
-        if (cats != null && cats.isJsonArray()) {
-            for (JsonElement c : cats.getAsJsonArray()) {
-                if (c.isJsonPrimitive()) s.catalogs.add(s.path(c.getAsString()));
-            }
-        } else if (cats != null && cats.isJsonPrimitive()) {
-            s.catalogs.add(s.path(cats.getAsString()));
-        }
+        JsonObject top = json.getAsJsonObject();
+        for (String c : strings(top.get("catalogs"))) s.catalogs.add(s.path(c));
+        for (String c : strings(top.get("classpath"))) s.classpath.add(s.path(c));
+        s.initializers.addAll(strings(top.get("initializer")));
         s.catalogs.removeIf(java.util.Objects::isNull);
+        s.classpath.removeIf(java.util.Objects::isNull);
         if (!json.getAsJsonObject().has("scenarios")) return s;
         for (JsonElement el : json.getAsJsonObject().getAsJsonArray("scenarios")) {
             s.list.add(s.fromJson(el.getAsJsonObject()));
@@ -115,6 +117,20 @@ public final class Scenarios {
         return sc;
     }
 
+    /** A string, or the strings of a list; blanks left out. */
+    private static List<String> strings(JsonElement e) {
+        List<String> out = new ArrayList<>();
+        if (e == null || e.isJsonNull()) return out;
+        if (e.isJsonArray()) {
+            for (JsonElement c : e.getAsJsonArray()) {
+                if (c.isJsonPrimitive() && !c.getAsString().isBlank()) out.add(c.getAsString().trim());
+            }
+        } else if (e.isJsonPrimitive() && !e.getAsString().isBlank()) {
+            out.add(e.getAsString().trim());
+        }
+        return out;
+    }
+
     private static String str(JsonObject o, String key) {
         JsonElement e = o.get(key);
         return e == null || e.isJsonNull() ? null : e.getAsString();
@@ -133,6 +149,11 @@ public final class Scenarios {
 
     public List<Path> catalogFiles(Map<String, String> env) {
         return catalogs.isEmpty() ? Catalogs.fromEnvironment(env) : List.copyOf(catalogs);
+    }
+
+    /** The project's extensions (no environment fallback: they run code). */
+    public Extensions extensions() {
+        return Extensions.of(classpath, initializers);
     }
 
     public Optional<Scenario> named(String name) {

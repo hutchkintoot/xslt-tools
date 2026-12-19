@@ -1,0 +1,7 @@
+{
+  "classpath": ["build/classes"],
+  "initializer": "ex.Init",
+  "scenarios": [
+    { "name": "shout", "stylesheet": "xsl/main.xsl", "initialTemplate": "#default" }
+  ]
+}
