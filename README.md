@@ -130,7 +130,7 @@ What it offers:
   - **Locals** and **Globals.**
 
   Nodes, sequences, maps and arrays expand.
-- **Evaluate**: XPath in the selected frame, with its context item and variables. This covers watch expressions, the debug console and hover.
+- **Evaluate**: XPath in the selected frame, with its context item and variables. This covers watch expressions, the debug console, hover, breakpoint conditions and log points. XSLT's own functions work too: `current()`, `current-group()`, `current-grouping-key()`, `regex-group()`, `key()`, `document()`, `system-property()` and the `*-available()` functions. Calling the stylesheet's own `xsl:function`s is not available.
 - **Output**: the result streams into the debug console unless `output` is given; `xsl:message` output too.
 
 ## Editor setup
