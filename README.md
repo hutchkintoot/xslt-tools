@@ -166,7 +166,7 @@ What it offers:
 - **Breakpoints in the stylesheet**, with XPath conditions (`$i > 3`), hit counts and log points (`total is {$total}`).
 - **Breakpoints in the source XML**: the debugger stops when a node on that line becomes the context item.
 - **Stepping in, over and out.** *Over* stays at the current template level.
-- **Stack** of templates, named templates, functions and global variables. Below the top frame, a `context: <book id="b2">` frame points at the context node in the XML.
+- **Stack** of templates, named templates, functions and global variables. Below the top frame, a `context: <book id="b2">` frame points at the context node in the XML. Only nodes of documents read from a file get one: the source document and those loaded with `doc()` or `document()`. A node of a tree the stylesheet built, such as a copy of the source made by a preprocessing pass, has no place in a file, so it gets no frame and does not stop at breakpoints in the source XML.
 - **Variables** in three scopes:
   - **Context:** `.`, `position()`, `last()`, mode, template rule, `current-group()`, `current-grouping-key()`, `regex-group()`.
   - **Locals** and **Globals.**
