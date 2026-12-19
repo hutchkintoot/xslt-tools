@@ -53,6 +53,34 @@
       },
       "description": "XML catalogs to use instead of the project's (the catalogs list of its scenario file, or else XML_CATALOG_FILES). Relative to cwd. An empty list turns catalogs off."
     },
+    "classpath": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "Jars and class folders to use instead of the project's classpath. Relative to cwd."
+    },
+    "initializer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "Saxon initializer class, or a list of them, to use instead of the project's. An empty list runs none."
+    },
     "stopOnEntry": {
       "type": "boolean",
       "default": false,

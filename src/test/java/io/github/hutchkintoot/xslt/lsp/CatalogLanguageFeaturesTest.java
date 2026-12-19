@@ -1,6 +1,6 @@
 package io.github.hutchkintoot.xslt.lsp;
 
-import io.github.hutchkintoot.xslt.core.Catalogs;
+import io.github.hutchkintoot.xslt.core.ProjectLookup;
 import io.github.hutchkintoot.xslt.core.Symbols;
 import io.github.hutchkintoot.xslt.core.Validator;
 import io.github.hutchkintoot.xslt.core.Workspace;
@@ -25,7 +25,7 @@ class CatalogLanguageFeaturesTest {
 
     @BeforeEach
     void setUp() {
-        ws = new Workspace(new Catalogs.Lookup(Map.of()));
+        ws = new Workspace(new ProjectLookup(Map.of()));
         ws.addRoot(PROJECT);
     }
 
@@ -77,7 +77,7 @@ class CatalogLanguageFeaturesTest {
     @Test
     void withoutTheCatalogTheIncludeIsUnresolved(@TempDir Path dir) throws Exception {
         Path main = Files.copy(PROJECT.resolve("xsl/main.xsl"), dir.resolve("main.xsl"));
-        Workspace plain = new Workspace(new Catalogs.Lookup(Map.of()));
+        Workspace plain = new Workspace(new ProjectLookup(Map.of()));
         URI u = Workspace.norm(main.toUri());
         assertEquals(URI.create("https://example.invalid/lib/common.xsl"), plain.module(u).links.get(0).target());
         Map<URI, List<Validator.Problem>> res = new Validator(plain).validate(u);

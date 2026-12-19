@@ -29,7 +29,7 @@ import org.eclipse.lsp4j.debug.launch.DSPLauncher;
 import org.eclipse.lsp4j.debug.services.IDebugProtocolClient;
 import org.eclipse.lsp4j.debug.services.IDebugProtocolServer;
 import org.eclipse.lsp4j.jsonrpc.Launcher;
-import io.github.hutchkintoot.xslt.core.Catalogs;
+import io.github.hutchkintoot.xslt.core.Extensions;
 import io.github.hutchkintoot.xslt.core.RunRequest;
 import io.github.hutchkintoot.xslt.core.SaxonRunner;
 import io.github.hutchkintoot.xslt.core.Scenarios;
@@ -148,6 +148,8 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
     public CompletableFuture<Void> launch(Map<String, Object> args) {
         try {
             request = toRequest(args);
+            // a missing class is a launch error; an initializer that fails is reported when it runs
+            request.extensions().load();
         } catch (Exception e) {
             CompletableFuture<Void> f = new CompletableFuture<>();
             f.completeExceptionally(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
@@ -205,6 +207,17 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         return p.startsWith("~/") ? System.getProperty("user.home") + p.substring(1) : p;
     }
 
+    /** A string, or the strings of a list; blanks left out. */
+    private static List<String> strings(Object o) {
+        List<String> out = new ArrayList<>();
+        if (o instanceof List<?> l) {
+            for (Object c : l) if (c != null && !c.toString().isBlank()) out.add(c.toString().trim());
+        } else if (o != null && !o.toString().isBlank()) {
+            out.add(o.toString().trim());
+        }
+        return out;
+    }
+
     /** Builds the run request from launch arguments: a scenario, a file to resolve, or explicit fields. */
     static RunRequest toRequest(Map<String, Object> args) throws Exception {
         Path cwd = str(args, "cwd") != null ? Path.of(str(args, "cwd")) : Path.of("").toAbsolutePath();
@@ -216,14 +229,14 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
             r = new RunRequest();
             r.stylesheet = cwd.resolve(stylesheet).normalize();
             r.name = r.stylesheet.getFileName().toString();
-            r.catalogs = Scenarios.find(r.stylesheet).catalogFiles();
+            r.useProject(Scenarios.find(r.stylesheet));
         } else if (scenario != null || file != null) {
             Path start = file != null ? cwd.resolve(file) : cwd;
             Scenarios sc = Scenarios.find(start);
             if (file != null) r = RunRequest.resolve(cwd.resolve(file), scenario, sc);
             else r = sc.named(scenario).map(RunRequest::of)
                     .orElseThrow(() -> new IllegalArgumentException("no scenario named '" + scenario + "' in " + sc.file));
-            r.catalogs = sc.catalogFiles();
+            r.useProject(sc);
         } else {
             throw new IllegalArgumentException("launch configuration needs \"stylesheet\", \"file\" or \"scenario\"");
         }
@@ -239,6 +252,13 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
         } else if (str(args, "catalogs") != null) {
             r.catalogs = List.of(cwd.resolve(expandHome(str(args, "catalogs"))).normalize());
         }
+        // the launch configuration's extensions replace the project's
+        if (args.containsKey("classpath")) {
+            List<Path> list = new ArrayList<>();
+            for (String c : strings(args.get("classpath"))) list.add(cwd.resolve(expandHome(c)).normalize());
+            r.classpath = list;
+        }
+        if (args.containsKey("initializer")) r.initializers = strings(args.get("initializer"));
         if (args.get("params") instanceof Map<?, ?> p) {
             for (var e : p.entrySet()) r.params.put(String.valueOf(e.getKey()), String.valueOf(e.getValue()));
         }
@@ -265,7 +285,16 @@ public final class XsltDebugAdapter implements IDebugProtocolServer {
     }
 
     private void runTransformation() {
-        runner = new SaxonRunner(Catalogs.of(request.catalogs));
+        try {
+            runner = SaxonRunner.forRequest(request);
+        } catch (Extensions.ExtensionsException e) {
+            output("stderr", "✗ " + e.getMessage() + "\n");
+            ExitedEventArguments ex = new ExitedEventArguments();
+            ex.setExitCode(2);
+            client.exited(ex);
+            client.terminated(new TerminatedEventArguments());
+            return;
+        }
         SaxonRunner.Hooks hooks = new SaxonRunner.Hooks();
         hooks.onDiag = d -> output(d.warning() ? "console" : "stderr", d.format() + "\n");
         hooks.onMessage = m -> output("console", m + "\n");

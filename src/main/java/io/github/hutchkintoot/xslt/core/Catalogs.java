@@ -6,14 +6,11 @@ import org.xmlresolver.CatalogManager;
 import org.xmlresolver.ResolverFeature;
 import org.xmlresolver.XMLResolverConfiguration;
 
-import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The XML catalogs (OASIS XML Catalogs) of a project, from the {@code catalogs} list of its scenario file
@@ -87,76 +84,5 @@ public final class Catalogs {
             }
         }
         return out;
-    }
-
-    /**
-     * Finds the catalogs for files in a project, for the language server. Keeps one {@link Catalogs} per
-     * scenario file, and a new one only when that file or one of its catalogs changes on disk, so callers
-     * can tell by identity whether what they computed with it is still good.
-     */
-    public static final class Lookup {
-        private static final long DIR_TTL_MS = 2_000;
-
-        private record Dir(long at, Path config) {}
-
-        private record Entry(long configMtime, List<Long> catalogMtimes, Catalogs catalogs) {}
-
-        private final Map<String, String> env;
-        private final Map<Path, Dir> dirs = new ConcurrentHashMap<>();
-        private final Map<String, Entry> entries = new ConcurrentHashMap<>();
-
-        public Lookup() {
-            this(System.getenv());
-        }
-
-        public Lookup(Map<String, String> env) {
-            this.env = env;
-        }
-
-        /** The catalogs for a file (or folder); {@link #NONE} when there are none. */
-        public Catalogs forFile(Path file) {
-            Path dir = Files.isDirectory(file) ? file : file.toAbsolutePath().getParent();
-            if (dir == null) return NONE;
-            long now = System.currentTimeMillis();
-            Dir d = dirs.get(dir);
-            if (d == null || now - d.at > DIR_TTL_MS) {
-                d = new Dir(now, Scenarios.configFile(dir));
-                dirs.put(dir, d);
-            }
-            String key = d.config == null ? "" : d.config.toString();
-            long cfgMtime = d.config == null ? 0 : mtime(d.config);
-            Entry e = entries.get(key);
-            if (e == null || e.configMtime != cfgMtime) {
-                List<Path> files;
-                if (d.config == null) {
-                    files = fromEnvironment(env);
-                } else {
-                    try {
-                        files = Scenarios.load(d.config).catalogFiles(env);
-                    } catch (IOException ex) {
-                        files = List.of();
-                    }
-                }
-                e = new Entry(cfgMtime, mtimes(files), of(files));
-                entries.put(key, e);
-            } else if (!e.catalogMtimes.equals(mtimes(e.catalogs.files))) {
-                // a catalog changed: parse it again
-                e = new Entry(cfgMtime, mtimes(e.catalogs.files), of(e.catalogs.files));
-                entries.put(key, e);
-            }
-            return e.catalogs;
-        }
-
-        private static List<Long> mtimes(List<Path> files) {
-            return files.stream().map(Lookup::mtime).toList();
-        }
-
-        private static long mtime(Path p) {
-            try {
-                return Files.getLastModifiedTime(p).toMillis();
-            } catch (IOException e) {
-                return -1;
-            }
-        }
     }
 }

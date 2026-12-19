@@ -81,6 +81,17 @@ public final class SaxonRunner {
         catalogs.applyTo(processor);
     }
 
+    /** A runner with the given catalogs, whose configuration the project's initializers have set up. */
+    public SaxonRunner(Catalogs catalogs, Extensions extensions) throws Extensions.ExtensionsException {
+        this(catalogs);
+        extensions.applyTo(processor);
+    }
+
+    /** A runner set up as the request's project says (catalogs and extensions). */
+    public static SaxonRunner forRequest(RunRequest r) throws Extensions.ExtensionsException {
+        return new SaxonRunner(r.catalogs(), r.extensions());
+    }
+
     /** Compiles a stylesheet. Diagnostics are reported as they come; throws if there were errors. */
     public XsltExecutable compile(Path stylesheet, boolean tracing, Consumer<Diag> onDiag) throws SaxonApiException {
         XsltCompiler c = processor.newXsltCompiler();

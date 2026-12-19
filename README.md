@@ -93,6 +93,26 @@ In a plain terminal nothing opens. `XSLT_EDITOR` overrides this with a command o
 
 Running, debugging and the language server all use them: `xsl:include` and `xsl:import`, `doc()` and `document()`, and the DTDs and external entities of source documents resolve through them. Without a `catalogs` list, the catalogs in `XML_CATALOG_FILES` are used (separated by `;` or spaces).
 
+**Extension functions.** Saxon-HE can call extension functions written in Java (integrated extension functions). Register them with a Saxon initializer, a class implementing `net.sf.saxon.lib.Initializer` with a public no-argument constructor (the same as Saxon's `-init:` option), and name it and its classes at the top of the scenario file:
+
+```jsonc
+{
+  "classpath": ["lib/my-functions.jar", "build/classes"],
+  "initializer": "com.example.MyInitializer",
+  "scenarios": [ … ]
+}
+```
+
+```java
+public class MyInitializer implements net.sf.saxon.lib.Initializer {
+    public void initialize(net.sf.saxon.Configuration config) {
+        config.registerExtensionFunction(new MyFunction()); // an ExtensionFunctionDefinition
+    }
+}
+```
+
+`classpath` is a list of jars and class folders, relative to the project; `initializer` is a class name or a list of them. Running and debugging use them. Saxon always comes from xslt-tools, so a copy of Saxon in your jars is not used; compile against Saxon-HE 12. A missing class, a class that is not an initializer, or an initializer that fails stops the run with a message saying so. The language server uses them only when you allow it (see `loadExtensions` [below](#language-server)).
+
 Saxon-HE runs all three versions: `version="1.0"` stylesheets in backwards-compatible mode, 2.0 and 3.0 natively (with XPath 3.1). Schema-aware processing (`xsl:import-schema`), streaming and other Saxon-PE/EE features are not available.
 
 ## Language server
@@ -116,7 +136,16 @@ Saxon-HE runs all three versions: `version="1.0"` stylesheets in backwards-compa
   The `href`s in `xsl:include`/`xsl:import`, and literal `doc('…')` URIs, open the file. Include and import `href`s go through the project's [XML catalogs](#running-transformations).
 - **Document symbols**: templates, functions, global variables and parameters, keys, modes.
 
-Initialization option, optional: `validateDelayMs`, how long to wait after a change before validating (default 400).
+Initialization options, optional:
+
+- `validateDelayMs`: how long to wait after a change before validating (default 400).
+- `loadExtensions`: run the project's [Saxon initializer](#running-transformations) when validating, so calls to its extension functions are checked (default false). It is off by default because it runs the project's own Java code as soon as you open one of its stylesheets, so turn it on only for projects you trust. While it is off, calls to functions in other namespaces than the built-in ones and the stylesheets' own are not reported, and a note on the first call says so. It can also be changed through workspace settings (`didChangeConfiguration`).
+
+In Zed:
+
+```jsonc
+"lsp": { "xslt-ls": { "initialization_options": { "loadExtensions": true } } }
+```
 
 ## Debugger
 
@@ -130,6 +159,7 @@ Initialization option, optional: `validateDelayMs`, how long to wait after a cha
 | `stopOnEntry` | Stop at the first instruction |
 | `showContextFrame` | Show the context node as a stack frame (default true) |
 | `catalogs` | XML catalogs to use instead of the project's; `[]` turns them off |
+| `classpath`, `initializer` | Extension jars and Saxon initializer to use instead of the project's |
 | `cwd` | Folder that relative paths are resolved against (default: the adapter's working directory) |
 
 What it offers:
