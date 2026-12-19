@@ -82,6 +82,17 @@ Errors and `xsl:message` output appear as `file:line:col: …`, which most edito
 
 In a plain terminal nothing opens. `XSLT_EDITOR` overrides this with a command of your own, arguments allowed; the file is appended. `xslt` waits for that command to exit, so a terminal editor such as `XSLT_EDITOR=hx` works too. `--no-open` skips opening.
 
+**XML catalogs.** List the project's catalogs (OASIS XML Catalogs) at the top of the scenario file:
+
+```jsonc
+{
+  "catalogs": ["catalogs/catalog.xml", "~/xml/catalogs/tei.xml"],
+  "scenarios": [ … ]
+}
+```
+
+Running, debugging and the language server all use them: `xsl:include` and `xsl:import`, `doc()` and `document()`, and the DTDs and external entities of source documents resolve through them. Without a `catalogs` list, the catalogs in `XML_CATALOG_FILES` are used (separated by `;` or spaces).
+
 Saxon-HE runs all three versions: `version="1.0"` stylesheets in backwards-compatible mode, 2.0 and 3.0 natively (with XPath 3.1). Schema-aware processing (`xsl:import-schema`), streaming and other Saxon-PE/EE features are not available.
 
 ## Language server
@@ -102,7 +113,7 @@ Saxon-HE runs all three versions: `version="1.0"` stylesheets in backwards-compa
   - variables and parameters, scoped correctly, including `for`/`let` range variables;
   - functions, named templates, modes, keys and attribute sets.
 
-  The `href`s in `xsl:include`/`xsl:import`, and literal `doc('…')` URIs, open the file.
+  The `href`s in `xsl:include`/`xsl:import`, and literal `doc('…')` URIs, open the file. Include and import `href`s go through the project's [XML catalogs](#running-transformations).
 - **Document symbols**: templates, functions, global variables and parameters, keys, modes.
 
 Initialization option, optional: `validateDelayMs`, how long to wait after a change before validating (default 400).
@@ -118,6 +129,7 @@ Initialization option, optional: `validateDelayMs`, how long to wait after a cha
 | `stylesheet`, `source`, `output`, `params`, `initialTemplate`, `initialMode` | Or spell the run out |
 | `stopOnEntry` | Stop at the first instruction |
 | `showContextFrame` | Show the context node as a stack frame (default true) |
+| `catalogs` | XML catalogs to use instead of the project's; `[]` turns them off |
 | `cwd` | Folder that relative paths are resolved against (default: the adapter's working directory) |
 
 What it offers:

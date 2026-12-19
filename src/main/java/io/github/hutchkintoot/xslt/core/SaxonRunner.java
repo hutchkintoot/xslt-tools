@@ -71,8 +71,14 @@ public final class SaxonRunner {
     public final Processor processor;
 
     public SaxonRunner() {
+        this(Catalogs.NONE);
+    }
+
+    /** A runner that resolves stylesheet modules, documents and entities through the given XML catalogs. */
+    public SaxonRunner(Catalogs catalogs) {
         processor = new Processor(false);
         processor.setConfigurationProperty(Feature.LINE_NUMBERING, true);
+        catalogs.applyTo(processor);
     }
 
     /** Compiles a stylesheet. Diagnostics are reported as they come; throws if there were errors. */

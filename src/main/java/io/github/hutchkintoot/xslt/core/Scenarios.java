@@ -17,7 +17,8 @@ import java.util.Optional;
  * Transformation scenarios, read from {@code .xslt/scenarios.json} in the project, or from
  * {@code .zed/xslt.json} (searched upwards from the file being run; the first folder holding
  * either wins, and {@code .xslt/scenarios.json} wins within a folder). Relative paths are
- * resolved against the folder holding {@code .xslt} or {@code .zed}.
+ * resolved against the folder holding {@code .xslt} or {@code .zed}. A top-level {@code catalogs}
+ * list names the project's XML catalogs.
  */
 public final class Scenarios {
 
@@ -45,6 +46,8 @@ public final class Scenarios {
     /** The scenario file, or where one would go if there is none. */
     public final Path file;
     public final List<Scenario> list = new ArrayList<>();
+    /** The project's XML catalogs, from the top-level {@code catalogs} list (empty when there is none). */
+    public final List<Path> catalogs = new ArrayList<>();
 
     private Scenarios(Path root, Path file) {
         this.root = root;
@@ -54,13 +57,19 @@ public final class Scenarios {
     /** Finds the nearest scenario file above {@code start}; returns an empty set if none. */
     public static Scenarios find(Path start) throws IOException {
         Path dir = Files.isDirectory(start) ? start : start.toAbsolutePath().getParent();
-        for (Path d = dir; d != null; d = d.getParent()) {
+        Path cfg = configFile(dir);
+        return cfg != null ? load(cfg) : new Scenarios(dir, dir.resolve(CONFIG));
+    }
+
+    /** The nearest scenario file in {@code dir} or above it, or null if there is none. */
+    public static Path configFile(Path dir) {
+        for (Path d = dir.toAbsolutePath(); d != null; d = d.getParent()) {
             for (String name : List.of(CONFIG, ZED_CONFIG)) {
                 Path cfg = d.resolve(name);
-                if (Files.isRegularFile(cfg)) return load(cfg);
+                if (Files.isRegularFile(cfg)) return cfg;
             }
         }
-        return new Scenarios(dir, dir.resolve(CONFIG));
+        return null;
     }
 
     public static Scenarios load(Path cfg) throws IOException {
@@ -72,7 +81,17 @@ public final class Scenarios {
         } catch (RuntimeException e) {
             throw new IOException(cfg + ": invalid JSON: " + e.getMessage(), e);
         }
-        if (!json.isJsonObject() || !json.getAsJsonObject().has("scenarios")) return s;
+        if (!json.isJsonObject()) return s;
+        JsonElement cats = json.getAsJsonObject().get("catalogs");
+        if (cats != null && cats.isJsonArray()) {
+            for (JsonElement c : cats.getAsJsonArray()) {
+                if (c.isJsonPrimitive()) s.catalogs.add(s.path(c.getAsString()));
+            }
+        } else if (cats != null && cats.isJsonPrimitive()) {
+            s.catalogs.add(s.path(cats.getAsString()));
+        }
+        s.catalogs.removeIf(java.util.Objects::isNull);
+        if (!json.getAsJsonObject().has("scenarios")) return s;
         for (JsonElement el : json.getAsJsonObject().getAsJsonArray("scenarios")) {
             s.list.add(s.fromJson(el.getAsJsonObject()));
         }
@@ -105,6 +124,15 @@ public final class Scenarios {
         if (p == null || p.isBlank()) return null;
         if (p.startsWith("~/")) p = System.getProperty("user.home") + p.substring(1);
         return root.resolve(p).normalize();
+    }
+
+    /** The catalogs to use: this project's, or else those in {@code XML_CATALOG_FILES}. */
+    public List<Path> catalogFiles() {
+        return catalogFiles(System.getenv());
+    }
+
+    public List<Path> catalogFiles(Map<String, String> env) {
+        return catalogs.isEmpty() ? Catalogs.fromEnvironment(env) : List.copyOf(catalogs);
     }
 
     public Optional<Scenario> named(String name) {

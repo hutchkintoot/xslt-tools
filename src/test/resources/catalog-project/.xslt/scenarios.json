@@ -1,0 +1,11 @@
+// A project whose stylesheet includes modules by URLs that only its catalog maps to local files.
+{
+  "catalogs": ["catalogs/catalog.xml"],
+  "scenarios": [
+    {
+      "name": "report",
+      "stylesheet": "xsl/main.xsl",
+      "source": "data/doc.xml"
+    }
+  ]
+}

@@ -18,7 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The stylesheet modules of a project: open editor buffers take precedence over files on disk.
- * Knows the xsl:include / xsl:import graph in both directions.
+ * Knows the xsl:include / xsl:import graph in both directions, following hrefs through the
+ * project's XML catalogs.
  */
 public final class Workspace {
 
@@ -29,18 +30,24 @@ public final class Workspace {
         public final String text;
         public final XmlDoc doc;
         public final List<Link> links = new ArrayList<>();
+        /** The catalogs the links were resolved with. */
+        final Catalogs catalogs;
         /** Symbol occurrences, computed once per module text (see Symbols.occurrences). */
         volatile List<Symbols.Ref> occurrences;
 
-        Module(URI uri, String text) {
+        Module(URI uri, String text, Catalogs catalogs) {
             this.uri = uri;
             this.text = text;
+            this.catalogs = catalogs;
             this.doc = XmlDoc.parse(text);
             if (doc.root != null && doc.root.isXsl()) {
                 for (XmlDoc.Element c : doc.root.children) {
                     if ((c.isXsl("include") || c.isXsl("import")) && c.attrValue("href") != null) {
                         try {
-                            URI target = uri.resolve(new URI(null, null, c.attrValue("href").trim(), null)).normalize();
+                            String href = c.attrValue("href").trim();
+                            URI target = catalogs.map(href, uri);
+                            if (target == null) target = uri.resolve(new URI(null, null, href, null));
+                            target = norm(target);
                             links.add(new Link(c, target, c.isXsl("import")));
                         } catch (Exception ignored) {
                         }
@@ -71,6 +78,25 @@ public final class Workspace {
     private volatile List<URI> scanned;
     private volatile long scannedAt;
     private static final long RESCAN_MS = 10_000;
+    private final Catalogs.Lookup catalogs;
+
+    public Workspace() {
+        this(new Catalogs.Lookup());
+    }
+
+    public Workspace(Catalogs.Lookup catalogs) {
+        this.catalogs = catalogs;
+    }
+
+    /** The XML catalogs of the project a module belongs to. */
+    public Catalogs catalogsFor(URI uri) {
+        if (!"file".equals(uri.getScheme())) return Catalogs.NONE;
+        try {
+            return catalogs.forFile(Path.of(uri));
+        } catch (RuntimeException e) {
+            return Catalogs.NONE;
+        }
+    }
 
     public void addRoot(Path root) {
         roots.add(root);
@@ -112,11 +138,12 @@ public final class Workspace {
     /** The module for a URI, or null when it cannot be read. */
     public Module module(URI uri) {
         uri = norm(uri);
+        Catalogs cat = catalogsFor(uri);
         String text = open.get(uri);
         if (text != null) {
             Module m = openModules.get(uri);
-            if (m == null || !m.text.equals(text)) {
-                m = new Module(uri, text);
+            if (m == null || !m.text.equals(text) || m.catalogs != cat) {
+                m = new Module(uri, text, cat);
                 openModules.put(uri, m);
             }
             return m;
@@ -126,8 +153,8 @@ public final class Workspace {
         try {
             long mtime = Files.getLastModifiedTime(p).toMillis();
             Cached c = disk.get(uri);
-            if (c != null && c.mtime == mtime) return c.module;
-            Module m = new Module(uri, Files.readString(p));
+            if (c != null && c.mtime == mtime && c.module.catalogs == cat) return c.module;
+            Module m = new Module(uri, Files.readString(p), cat);
             disk.put(uri, new Cached(mtime, m));
             return m;
         } catch (IOException | RuntimeException e) {

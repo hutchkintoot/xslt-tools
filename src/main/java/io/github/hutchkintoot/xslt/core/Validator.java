@@ -61,10 +61,15 @@ public final class Validator {
         if (rootModule == null || !(rootModule.doc.isStylesheet() || rootModule.doc.isSimplifiedStylesheet())) return;
         Processor proc = new Processor(false);
         proc.setConfigurationProperty(Feature.LINE_NUMBERING, true);
+        Catalogs catalogs = ws.catalogsFor(root);
+        catalogs.applyTo(proc);
         XsltCompiler c = proc.newXsltCompiler();
         c.setURIResolver((href, base) -> {
             try {
-                URI target = Workspace.norm((base == null || base.isEmpty() ? root : new URI(base)).resolve(new URI(null, null, href, null)));
+                URI from = base == null || base.isEmpty() ? root : new URI(base);
+                URI target = catalogs.map(href, from);
+                if (target == null) target = from.resolve(new URI(null, null, href, null));
+                target = Workspace.norm(target);
                 String text = ws.openText(target);
                 if (text != null) {
                     StreamSource s = new StreamSource(new StringReader(text));

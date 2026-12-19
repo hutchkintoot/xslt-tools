@@ -103,7 +103,7 @@ class DebugAdapterTest {
     }
 
     void launch(Map<String, Object> args) throws Exception {
-        args.put("cwd", EXAMPLES.toString());
+        args.putIfAbsent("cwd", EXAMPLES.toString());
         server.launch(args).get(10, TimeUnit.SECONDS);
         awaitEvent("initialized");
     }
@@ -255,6 +255,37 @@ class DebugAdapterTest {
 
         server.disconnect(new DisconnectArguments());
         awaitEvent("terminated");
+    }
+
+    static final Path CATALOG_PROJECT = Path.of("src/test/resources/catalog-project").toAbsolutePath().normalize();
+
+    @Test
+    void breakpointInAModuleReachedThroughTheCatalog() throws Exception {
+        Path common = CATALOG_PROJECT.resolve("lib/common.xsl");
+        int line = lineOf(common, "== banner ==");
+        launch(new HashMap<>(Map.of("scenario", "report", "cwd", CATALOG_PROJECT.toString())));
+        breakpoints(common, line);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+
+        assertEquals("breakpoint", next(StoppedEventArguments.class).getReason());
+        StackFrame top = stack()[0];
+        assertEquals(line, top.getLine());
+        assertEquals(common, Path.of(top.getSource().getPath()));
+        assertEquals("\"Hello, catalog\"", evaluate(top.getId(), "'Hello, ' || /doc/@to"));
+
+        server.continue_(new ContinueArguments()).get();
+        awaitEvent("terminated");
+        assertTrue(console.toString().contains("info from a catalog-mapped document"), console.toString());
+    }
+
+    @Test
+    void launchCatalogsReplaceTheProjects() throws Exception {
+        Map<String, Object> args = new HashMap<>(Map.of("scenario", "report", "cwd", CATALOG_PROJECT.toString()));
+        args.put("catalogs", List.of());
+        launch(args);
+        server.configurationDone(new ConfigurationDoneArguments()).get();
+        awaitEvent("terminated");
+        assertTrue(console.toString().contains("example.invalid"), console.toString());
     }
 
     @Test

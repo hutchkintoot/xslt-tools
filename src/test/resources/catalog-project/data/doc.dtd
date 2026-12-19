@@ -1,0 +1,3 @@
+<!ELEMENT doc (#PCDATA)>
+<!ATTLIST doc to CDATA #REQUIRED>
+<!ENTITY brand "an entity from a catalog-mapped DTD">

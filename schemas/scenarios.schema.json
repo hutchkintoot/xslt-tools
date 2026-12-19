@@ -8,6 +8,13 @@
     "scenarios"
   ],
   "properties": {
+    "catalogs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "XML catalogs (OASIS XML Catalogs) for the whole project: running, debugging and the language server resolve xsl:include, xsl:import, documents and DTDs through them. Without this list, XML_CATALOG_FILES is used."
+    },
     "scenarios": {
       "type": "array",
       "items": {
