@@ -79,6 +79,19 @@ class LanguageFeaturesTest {
     }
 
     @Test
+    void attributeCompletionInAnUnterminatedTagAfterAValue() {
+        // While typing, the start tag has no '>' yet; the cursor follows a value and a space.
+        String tail = "\n<xsl:template match=\"/\"/>\n</xsl:stylesheet>";
+        int at = open("scratch/e.xsl", HEAD.formatted("3.0") + "<xsl:output method=\"xml\" |" + tail);
+        List<String> l = labels("scratch/e.xsl", at);
+        assertTrue(l.contains("indent"), l.toString());
+        assertFalse(l.contains("method"), "offers an attribute that is already there");
+
+        at = open("scratch/e.xsl", HEAD.formatted("3.0") + "<xsl:output method='xml'  |" + tail);
+        assertTrue(labels("scratch/e.xsl", at).contains("indent"), "after a single-quoted value");
+    }
+
+    @Test
     void xpathCompletionOffersVariablesAndFunctions() {
         String text = HEAD.formatted("2.0") + """
                 <xsl:param name="global"/>
